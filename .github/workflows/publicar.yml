@@ -1,0 +1,41 @@
+# Publica la carpeta public/ en GitHub Pages con cada cambio en main, solo si pasan las pruebas.
+# Requisito, una sola vez: Settings > Pages > Build and deployment > Source: GitHub Actions.
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Pruebas
+        run: npm test
+      - name: Marcar la versión para que los móviles descarguen la nueva
+        run: |
+          sed -i "s/^const VERSION = .*/const VERSION = 'cejilla-${GITHUB_SHA::8}';/" public/sw.js
+          grep -q "cejilla-${GITHUB_SHA::8}" public/sw.js
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - uses: actions/deploy-pages@v5
+        id: pages

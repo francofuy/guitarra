@@ -25,6 +25,8 @@ npm test
 
 ## Publicarla
 
-Sube la carpeta `public/` a cualquier alojamiento estático con **https** (sin https el navegador no deja usar el micrófono), o ejecuta `npm start` en un servidor; usa la variable `PORT`. Si cambias archivos, sube `VERSION` en `public/sw.js` para que los móviles descarguen la versión nueva.
+**GitHub Pages.** Cada cambio en `main` pasa las pruebas y publica la app (`.github/workflows/publicar.yml`). Solo hay que activarlo una vez: Settings → Pages → Source: «GitHub Actions». Después, Actions → Publicar → «Run workflow» lanza la primera publicación.
+
+**Otro alojamiento.** Sube la carpeta `public/` a cualquier servidor estático con **https** (sin https el navegador no deja usar el micrófono), o ejecuta `npm start`; el puerto se cambia con `PORT`. En ese caso, al cambiar archivos sube también `VERSION` en `public/sw.js` para que los móviles descarguen la versión nueva.
 
 Tipografías Gabarito y Figtree, con licencia SIL Open Font License (`public/fonts/`).
