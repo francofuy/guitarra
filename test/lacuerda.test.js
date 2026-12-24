@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SAFE, paths, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
+import { SAFE, match, paths, rank, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../public/js/song.js';
 import { createRelay } from '../relay.js';
 import worker from '../cloudflare/puente.js';
@@ -71,6 +71,14 @@ hasta el mar
   assert.match(s.text, /Baja el río <claro>/);
   assert.deepEqual(uniqueChords(arrange(parseSong(s.text)).events).map((c) => c.id), ['9:', '4:7', '6:m', '2:']);
   assert.equal(readSong('<html>nada</html>'), null);
+});
+
+test('primero van las canciones que más se parecen a lo escrito', () => {
+  const s = (title, artist) => ({ title, artist });
+  const songs = [s('Cucaracha Blanca', 'Uno'), s('La cucaracha loca', 'Dos'), s('¡La Cucaracha!', 'Populares'), s('Otra', 'La Cucaracha')];
+  assert.deepEqual(rank(songs, 'la cucaracha').map((x) => songs.indexOf(x)), [2, 1, 3, 0]);
+  assert.equal(match(s('De Música Ligera', 'Soda Stereo'), 'soda stereo música ligera'), 1);
+  assert.equal(match(s('Noche tras noche', 'Dover'), 'noche de paz'), 0);
 });
 
 test('las direcciones que construye son válidas y las demás se rechazan', () => {

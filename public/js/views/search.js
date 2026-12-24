@@ -1,6 +1,6 @@
 // Buscador de canciones: consulta LaCuerda.net y convierte la versión elegida en una lección.
 import { LACUERDA } from '../config.js';
-import { SITE, paths, readArtist, readSearch, readSong } from '../lacuerda.js';
+import { SITE, flat, match, paths, rank, readArtist, readSearch, readSong } from '../lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../song.js';
 import { addSong } from '../songs.js';
 import { state } from '../store.js';
@@ -104,7 +104,7 @@ export function searchBox(el, { onBusy }) {
       if ($('#b-f', out)) $('#b-f', out).oninput = (e) => list(e.target.value);
     } else if (!v.songs.length && !v.artists.length) mount(out, html`<p class="found">No encuentro «${memo.q}» en LaCuerda.</p><p class="hint">Revisa cómo está escrito o busca solo parte del título. También puedes <a href="#nueva">pegar la letra con acordes</a>.</p><div class="row">${swap}</div>`);
     else {
-      mount(out, html`${v.songs.length ? html`<h2>Canciones</h2><ul class="songs pantalla lista">${v.songs.map((s, i) => row(s, i))}</ul>${v.next ? html`<div class="row"><button class="btn quiet" id="b-m">Más canciones</button></div>` : ''}` : ''}
+      mount(out, html`${v.songs.length ? html`<h2>Canciones</h2>${v.songs.some((s) => match(s, memo.q)) ? '' : html`<p class="hint">Ninguna coincide del todo. Prueba a añadir el artista, por ejemplo «noche de paz villancicos».</p>`}<ul class="songs pantalla lista">${v.songs.map((s, i) => row(s, i))}</ul>${v.next ? html`<div class="row"><button class="btn quiet" id="b-m">Más canciones</button></div>` : ''}` : ''}
         ${v.artists.length ? html`<h2>Artistas</h2><ul class="songs pantalla lista">${v.artists.map((a) => html`<li><button data-a="${a.dir}"><span class="t"><b>${a.name}</b></span><span class="m">${a.songs} ${a.songs === 1 ? 'canción' : 'canciones'}</span></button></li>`)}</ul>` : ''}${swap ? html`<div class="row">${swap}</div>` : ''}`);
     }
   };
@@ -124,12 +124,12 @@ export function searchBox(el, { onBusy }) {
     const r = readSearch(await load(paths.search(memo.q, only)));
     // La búsqueda general contesta solo con artistas en cuanto alguno se parece: «noche de paz» da «Grupo La Noche».
     // Si ninguno lleva todo lo escrito, seguramente se buscaba una canción.
-    const words = flat(memo.q).split(/[^a-z0-9ñ]+/).filter(Boolean);
+    const words = flat(memo.q).split(' ');
     if (!only && r.artists.length && !r.artists.some((a) => words.every((x) => flat(a.name).includes(x)))) {
       const t = readSearch(await load(paths.search(memo.q, 1)));
-      return { kind: 'songs', artists: r.artists, songs: t.songs, next: t.next, only: t.songs.length ? 1 : 0 };
+      return { kind: 'songs', artists: r.artists, songs: rank(t.songs, memo.q), next: t.next, only: t.songs.length ? 1 : 0 };
     }
-    return { kind: 'songs', artists: r.artists, songs: r.songs, next: r.next, only };
+    return { kind: 'songs', artists: r.artists, songs: rank(r.songs, memo.q), next: r.next, only };
   }, `Buscando «${memo.q}»…`);
   const clear = () => { turn += 1; memo.q = ''; memo.view = null; input.value = ''; paint(); };
 
@@ -153,7 +153,7 @@ export function searchBox(el, { onBusy }) {
     b.textContent = 'Buscando más…';
     try {
       const r = readSearch(await load(paths.search(memo.q, v.only, v.next)));
-      v.songs.push(...r.songs.filter((s) => !v.songs.some((x) => x.dir === s.dir && x.file === s.file)));
+      v.songs.push(...rank(r.songs, memo.q).filter((s) => !v.songs.some((x) => x.dir === s.dir && x.file === s.file)));
       v.next = r.next > v.next ? r.next : 0;
       if (memo.view === v && el.isConnected) paint();
     } catch (e) { b.disabled = false; b.textContent = 'Reintentar'; }
@@ -166,5 +166,3 @@ export function searchBox(el, { onBusy }) {
   if (memo.view?.kind === 'wait') memo.view = null;
   paint();
 }
-
-const flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

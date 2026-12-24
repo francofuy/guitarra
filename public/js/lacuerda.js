@@ -51,6 +51,19 @@ export function readSearch(html) {
   return { artists, songs, total, next };
 }
 
+/** Texto sin tildes, mayúsculas ni signos, para comparar. */
+export const flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Cuánto se parece una canción a lo escrito: 2 si es el título exacto, 1 si entre título y artista están todas las palabras. */
+export function match(song, q) {
+  const wanted = flat(q);
+  if (flat(song.title) === wanted) return 2;
+  const has = ` ${flat(`${song.title} ${song.artist}`)} `;
+  return wanted.split(' ').every((w) => has.includes(` ${w} `)) ? 1 : 0;
+}
+/** Las que más se parecen primero; a igual parecido, el orden de LaCuerda. */
+export const rank = (songs, q) => [2, 1, 0].flatMap((n) => songs.filter((s) => match(s, q) === n));
+
 /** Todas las canciones de un artista, las más populares primero. */
 export function readArtist(html, dir) {
   const artist = plain(/<div class='bTit'>\s*<h1>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? '');
