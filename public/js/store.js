@@ -2,7 +2,7 @@
 const KEY = 'cejilla.v1';
 
 const EMPTY = {
-  settings: { latin: false, lefty: false, latency: null, volume: 0.8 },
+  settings: { finish: 'cereza', latin: false, lefty: false, latency: null, volume: 0.8, minutes: null },
   steps: {}, // lección -> pasos hechos
   chords: {}, // acorde -> rasgueos limpios
   changes: {}, // par -> mejor marca por minuto

@@ -1,8 +1,11 @@
 import { audio } from './audio.js';
+import './install.js';
 import { state } from './store.js';
 import { $, $$, html, icon, mount } from './ui.js';
 import { chords } from './views/chords.js';
+import { guide } from './views/guide.js';
 import { home } from './views/home.js';
+import { identifyView } from './views/identify.js';
 import { lesson } from './views/lesson.js';
 import { player } from './views/player.js';
 import { practice } from './views/practice.js';
@@ -10,10 +13,12 @@ import { settings } from './views/settings.js';
 import { songEditor, songList, songView } from './views/songs.js';
 import { tunerView } from './views/tuner.js';
 
-const NAV = [['curso', 'Curso'], ['acordes', 'Acordes'], ['practicar', 'Practicar'], ['canciones', 'Canciones'], ['afinador', 'Afinador', 'afinar']];
+const NAV = [['curso', 'Curso'], ['acordes', 'Acordes'], ['practicar', 'Practicar'], ['canciones', 'Canciones'], ['afinador', 'Afinar', 'afinar']];
 const ROUTES = [
   [/^leccion-(\d+)$/, lesson, 'curso', 'Lección'],
   [/^acordes$/, chords, 'acordes', 'Acordes'],
+  [/^identificar$/, identifyView, 'acordes', '¿Qué acorde es?'],
+  [/^guia$/, guide, 'acordes', 'Cómo se leen los acordes'],
   [/^practicar(?:-(\w+))?$/, practice, 'practicar', 'Practicar'],
   [/^canciones$/, songList, 'canciones', 'Canciones'],
   [/^nueva$/, (r) => songEditor(r, null), 'canciones', 'Pegar canción'],
@@ -25,7 +30,6 @@ const ROUTES = [
 ];
 
 mount($('#nav'), html`${NAV.map(([k, t, i]) => html`<a href="#${k}" data-k="${k}">${icon(i || k)}<span>${t}</span></a>`)}`);
-mount($('#gear'), icon('ajustes'));
 
 let cleanup = null;
 function route() {
@@ -39,7 +43,8 @@ function route() {
   const hash = location.hash.slice(1);
   const [re, fn, tab, title] = ROUTES.find(([r]) => r.test(hash)) || [/^/, home, 'curso', 'Curso'];
   document.title = tab === 'curso' && fn === home ? 'Cejilla' : `${title} · Cejilla`;
-  document.body.dataset.view = fn === player ? 'player' : fn === lesson ? 'lesson' : 'tab';
+  document.body.dataset.view = fn === player ? 'player' : fn === lesson ? 'lesson' : fn === practice && hash !== 'practicar' ? 'drill' : 'tab';
+  document.body.dataset.tab = fn === home ? 'inicio' : tab;
   $$('#nav a').forEach((a) => { if (a.dataset.k === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
   cleanup = fn(view, re.exec(hash)?.[1]) || null;
@@ -55,18 +60,3 @@ if (navigator.storage?.persist && state.songs.length) navigator.storage.persist(
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* en marcos incrustados no se permite */ });
 }
-
-let installEvent = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installEvent = e;
-  $('#install').hidden = false;
-});
-$('#install').onclick = async () => {
-  if (!installEvent) return;
-  installEvent.prompt();
-  await installEvent.userChoice;
-  installEvent = null;
-  $('#install').hidden = true;
-};
-window.addEventListener('appinstalled', () => { $('#install').hidden = true; });

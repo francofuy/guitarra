@@ -1,12 +1,12 @@
 // Guarda toda la app para que funcione sin conexión. Al cambiar algún archivo, sube VERSION.
-const VERSION = 'cejilla-1';
+const VERSION = 'cejilla-2';
 const FILES = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
-  './fonts/gabarito-latin-wght-normal.woff2', './fonts/figtree-latin-wght-normal.woff2', './fonts/gabarito-latin-ext-wght-normal.woff2', './fonts/figtree-latin-ext-wght-normal.woff2',
+  './fonts/archivo-notas.woff2', './fonts/inter-latin-wght-normal.woff2',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-  './js/main.js', './js/audio.js', './js/capture-worklet.js', './js/chords.js', './js/diagram.js', './js/dsp.js', './js/exercises.js', './js/listener.js', './js/music.js', './js/pluck.js', './js/song.js', './js/songs.js', './js/store.js', './js/ui.js',
-  './js/data/lessons.js', './js/data/sequences.js', './js/data/songs.js',
-  './js/views/chords.js', './js/views/home.js', './js/views/lesson.js', './js/views/player.js', './js/views/practice.js', './js/views/settings.js', './js/views/songs.js', './js/views/tuner.js',
+  './js/acabado.js', './js/main.js', './js/audio.js', './js/board.js', './js/capture-worklet.js', './js/chords.js', './js/diagram.js', './js/dsp.js', './js/exercises.js', './js/install.js', './js/learn.js', './js/listener.js', './js/music.js', './js/names.js', './js/pluck.js', './js/song.js', './js/songs.js', './js/store.js', './js/strum.js', './js/ui.js',
+  './js/data/lessons.js', './js/data/quizzes.js', './js/data/sequences.js', './js/data/songs.js',
+  './js/views/chords.js', './js/views/guide.js', './js/views/home.js', './js/views/identify.js', './js/views/lesson.js', './js/views/player.js', './js/views/practice.js', './js/views/settings.js', './js/views/songs.js', './js/views/tuner.js',
 ];
 
 self.addEventListener('install', (e) => {

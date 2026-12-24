@@ -5,7 +5,7 @@ import { PATTERNS } from '../data/sequences.js';
 import { advice, hearChord } from '../exercises.js';
 import { getSong, patchSong, prepare } from '../songs.js';
 import { addClean } from '../store.js';
-import { $, $$, cn, frame, html, icon, micMessage, mount, on } from '../ui.js';
+import { $, $$, big, cn, frame, html, icon, knob, lens, micMessage, mount, on, say as tell, setLabel, side } from '../ui.js';
 import { songSheet } from './songs.js';
 
 const MODES = { espera: 'Me espera', tempo: 'A tempo', escuchar: 'Escuchar' };
@@ -27,24 +27,22 @@ export function player(root, id) {
   const result = new Map();
 
   mount(root, html`<div class="player">
-    <header class="sub"><a class="icon-btn" href="#cancion-${id}" aria-label="Volver a la canción">${icon('atras')}</a><div><h1>${s.title}</h1><p>${capo ? `Cejilla en el traste ${capo}` : 'Sin cejilla'}</p></div>${sections.length > 1 ? html`<select id="part" aria-label="Parte de la canción"><option value="">Toda</option>${sections.map((x, i) => html`<option value="${i}">${x.name}</option>`)}</select>` : ''}</header>
-    <div class="sheet-music big" id="music">${songSheet(lines)}</div>
-    <div class="dock"><div class="now-next"><div id="cur"></div><div id="nxt"></div></div>
-      <div class="dock-side"><p class="say" aria-live="polite"></p>
-        <div class="tabs" role="group" aria-label="Modo">${Object.entries(MODES).map(([k, t]) => html`<button data-mode="${k}" aria-pressed="${k === mode}">${t}</button>`)}</div>
-        <div class="row"><button class="btn" id="go"></button>
-          <button class="btn quiet" id="skip" hidden>Saltar</button>
-          <div class="stepper" id="speed" role="group" aria-label="Velocidad"><button data-sp="-10" aria-label="Más lento">${icon('menos')}</button><output></output><button data-sp="10" aria-label="Más rápido">${icon('mas')}</button></div></div></div></div></div>`);
+    <header class="cab con-atras"><a class="icon-btn" href="#cancion-${id}" aria-label="Volver a la canción">${icon('atras')}</a><div><h1>${s.title}</h1><p>${capo ? `Cejilla en el traste ${capo}` : 'Sin cejilla'}</p></div>${sections.length > 1 ? html`<select id="part" aria-label="Parte de la canción"><option value="">Toda</option>${sections.map((x, i) => html`<option value="${i}">${x.name}</option>`)}</select>` : ''}</header>
+    <section class="pantalla ahora"><div class="izq"><div id="cur"></div><p id="nxt"></p><p class="say" aria-live="polite"></p></div><div id="pic"></div><div class="pie"><span class="meter" aria-hidden="true">${icon('mic')}<i></i></span></div></section>
+    <div class="hoja crema"><div class="tabs" role="group" aria-label="Modo" style="--n:3">${Object.entries(MODES).map(([k, t]) => html`<button data-mode="${k}" aria-pressed="${k === mode}">${t}</button>`)}</div>
+      <div class="sheet-music big" id="music">${songSheet(lines)}</div></div>
+    <div class="dock">${side('skip', 'Saltar', 'saltar')}${lens('go', 'Empezar', { size: 112 })}<div class="lado der de-perilla" id="speed">${knob('vel', { value: speed, min: 30, max: 120, step: 5, label: 'Velocidad en tanto por ciento', size: 54 })}<output></output></div></div></div>`);
 
-  const say = (t, tone = '') => { const p = $('.say', root); p.textContent = t; p.dataset.tone = tone; };
+  const say = (t, tone = '') => tell(root, t, tone);
   const intro = { espera: 'Rasguea el acorde marcado. Si lo oigo bien, paso al siguiente.', tempo: 'Sigue el clic. Al final te digo qué acordes repasar.', escuchar: 'La app toca la canción para que oigas el ritmo y los cambios.' };
 
   let shownLine = -1;
   function paint() {
     const i = Math.min(at, range[1] - 1);
-    mount($('#cur', root), html`<b>${cn(events[i].chord)}</b>${chordDiagram(events[i].chord, voices[i])}`);
+    mount($('#cur', root), big(cn(events[i].chord)));
+    mount($('#pic', root), chordDiagram(events[i].chord, voices[i], { bare: true }));
     const n = i + 1 < range[1] ? i + 1 : null;
-    mount($('#nxt', root), n === null ? '' : html`<span>Después</span><b>${cn(events[n].chord)}</b>${chordDiagram(events[n].chord, voices[n], { small: true })}`);
+    mount($('#nxt', root), n === null ? 'Último acorde' : html`Después, <b>${cn(events[n].chord)}</b>`);
     $$('.ch[data-e]', root).forEach((b) => {
       const k = Number(b.dataset.e);
       b.classList.toggle('now', k === i);
@@ -60,10 +58,12 @@ export function player(root, id) {
     }
   }
   function controls() {
-    mount($('#go', root), live ? html`${icon('stop')}Parar` : html`${icon(mode === 'escuchar' ? 'play' : 'mic')}${mode === 'escuchar' ? 'Escuchar' : 'Empezar'}<span class="meter" aria-hidden="true"></span>`);
-    $('#speed output', root).textContent = `${speed} %`;
-    $('#speed', root).hidden = mode === 'espera';
-    $('#skip', root).hidden = !(live && mode === 'espera');
+    setLabel(root, 'go', live ? 'Parar' : mode === 'escuchar' ? 'Escuchar' : 'Empezar', live ? 'stop' : mode === 'escuchar' ? 'play' : 'mic');
+    $('.player', root).dataset.live = live && mode !== 'escuchar' ? 'on' : '';
+    $('#speed output', root).textContent = mode === 'espera' ? 'A tu ritmo' : `${speed} %`;
+    $('#vel', root).disabled = mode === 'espera';
+    $('#skip', root).disabled = !(live && mode === 'espera');
+    $('.tabs', root).style.setProperty('--i', Object.keys(MODES).indexOf(mode));
     $$('[data-mode]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   }
 
@@ -156,7 +156,7 @@ export function player(root, id) {
   }
 
   const heard = (e) => {
-    if (e.type === 'level') $('.dock', root).style.setProperty('--lvl', Math.min(1, Math.sqrt(e.rms) * 2.6).toFixed(3));
+    if (e.type === 'level') $('.meter', root).style.setProperty('--lvl', Math.min(1, Math.sqrt(e.rms) * 2.6).toFixed(3));
     if (e.type === 'lost') { halt(); say('Se ha cortado el micrófono.', 'miss'); }
     if (e.type !== 'chord' || !live) return;
     if (mode === 'espera') {
@@ -197,7 +197,8 @@ export function player(root, id) {
   $('#go', root).onclick = () => { if (live) { halt(); say(intro[mode]); } else begin(); };
   $('#skip', root).onclick = () => advance(false);
   on(root, 'click', '[data-mode]', (b) => { halt(); mode = b.dataset.mode; result.clear(); at = range[0]; say(intro[mode]); controls(); paint(); });
-  on(root, 'click', '[data-sp]', (b) => { if (live) halt(); speed = Math.max(30, Math.min(120, speed + Number(b.dataset.sp))); controls(); });
+  $('#vel', root).oninput = (e) => { speed = Number(e.target.value); $('#speed output', root).textContent = `${speed} %`; };
+  $('#vel', root).onchange = () => { if (live) { halt(); say(`Ahora al ${speed} %. Pulsa para empezar.`); } };
   on(root, 'click', '.ch[data-e]', (b) => { const k = Number(b.dataset.e); if (mode === 'espera' && k >= range[0] && k < range[1]) { at = k; paint(); } });
   if ($('#part', root)) $('#part', root).onchange = (e) => { halt(); const x = sections[Number(e.target.value)]; range = e.target.value === '' ? [0, events.length] : [x.from, x.to]; result.clear(); at = range[0]; paint(); };
   say(intro[mode]);

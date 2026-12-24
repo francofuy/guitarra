@@ -63,7 +63,8 @@ export function assignFingers(frets) {
   return { fingers, barre };
 }
 
-function makeVoicing(frets) {
+/** Postura completa a partir de los trastes, o null si no cabe en una mano. */
+export function makeVoicing(frets) {
   const hand = assignFingers(frets);
   if (!hand) return null;
   const pressed = frets.filter((f) => f > 0);
@@ -78,7 +79,8 @@ function makeVoicing(frets) {
   };
 }
 
-function essentials(chord) {
+/** Notas sin las que el acorde deja de ser ese acorde (la quinta de una séptima se puede omitir). */
+export function essentials(chord) {
   const { iv } = QUALITIES[chord.suffix];
   const must = iv.length <= 3 ? iv : iv.filter((i) => i !== 7);
   const set = new Set(must.map((i) => mod12(chord.root + i)));

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { LESSONS } from '../public/js/data/lessons.js';
+import { QUIZZES, randomQuestions } from '../public/js/data/quizzes.js';
 import { PATTERNS, SEQUENCES } from '../public/js/data/sequences.js';
 import { DEMO_SONGS } from '../public/js/data/songs.js';
 import { voicings } from '../public/js/chords.js';
@@ -19,15 +20,35 @@ test('la copia sin conexión incluye todos los archivos que usa la app', () => {
 
 test('las lecciones solo usan acordes, ejercicios y canciones que existen', () => {
   LESSONS.forEach((l, i) => {
-    assert.equal(l.id, i + 1);
+    assert.equal(l.n, i + 1);
     for (const s of l.steps) {
-      const names = [s.chord, ...(s.pair || []), s.fig?.chord, ...(s.fig?.chords || [])].filter(Boolean);
+      const names = [s.chord, ...(s.pair || []), ...(s.chords || []), s.fig?.chord, ...(s.fig?.chords || [])].filter(Boolean);
       names.forEach((n) => assert.ok(voicings(parseChord(n))[s.voicing || s.fig?.voicing || 0], `${l.title}: ${n}`));
       for (const q of [s.seq, s.fig?.seq].filter(Boolean)) assert.ok(SEQUENCES[q], q);
       if (s.pattern) assert.ok(PATTERNS[s.pattern], s.pattern);
+      if (s.t === 'quiz') assert.ok(QUIZZES[s.set], s.set);
       if (s.song) assert.ok(DEMO_SONGS.some((d) => d.id === s.song), s.song);
     }
   });
+});
+
+test('el progreso guardado sigue valiendo: los id no se repiten ni cambian', () => {
+  const ids = LESSONS.map((l) => l.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const title = (id) => LESSONS.find((l) => l.id === id).title;
+  assert.deepEqual([title(1), title(9), title(18), title(26)], ['Conoce tu guitarra', 'Mi menor (Em)', 'Do (C)', 'Arpegios y pentatónica']);
+});
+
+test('las preguntas tienen cuatro respuestas distintas y acordes válidos', () => {
+  const all = [...Object.values(QUIZZES).flatMap((x) => x.questions), ...randomQuestions(['Em', 'Am', 'E', 'D', 'A', 'G'], 24)];
+  for (const x of all) {
+    const texts = x.options.map((o) => o.t || o.c || o.l || o.d);
+    assert.equal(new Set(texts).size, 4, `${x.q} ${texts}`);
+    for (const n of [x.name, x.diagram, x.long, ...x.options.map((o) => o.c || o.l || o.d)].filter(Boolean)) assert.ok(voicings(parseChord(n))[0], n);
+    const about = x.name || x.diagram || x.long;
+    const right = x.options[0].c || x.options[0].l || x.options[0].d;
+    if (about && right) assert.equal(right, about, x.q);
+  }
 });
 
 test('los patrones cuadran con su compás y las canciones de ejemplo están completas', () => {

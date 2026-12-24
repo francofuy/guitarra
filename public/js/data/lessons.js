@@ -1,10 +1,14 @@
-// El curso. Cada lección es una lista de pasos; los que tienen `t` distinto de 'text' escuchan.
+// El curso. Cada lección es una lista de pasos: 'text' explica, 'quiz' y 'build' se hacen en la pantalla y el resto escucha.
+// El `id` identifica el progreso guardado y no cambia nunca; el número que se ve es el orden.
 const text = (title, body, fig = null) => ({ t: 'text', title, body, fig });
 const chord = (name, body = '') => ({ t: 'chord', chord: name, body });
 const strings = (name) => ({ t: 'strings', chord: name });
 const changes = (a, b, goal = 20) => ({ t: 'changes', pair: [a, b], goal });
 const notes = (seq, title, body = '') => ({ t: 'notes', seq, title, body });
 const rhythm = (pattern, bpm, chordName, body = '') => ({ t: 'rhythm', pattern, bpm, chord: chordName, body });
+
+const quiz = (set, body = '') => ({ t: 'quiz', set, body });
+const build = (chords, mode, title, body = '') => ({ t: 'build', chords, mode, title, body });
 
 export const MODULES = [
   {
@@ -62,7 +66,7 @@ export const MODULES = [
       },
       {
         id: 8, title: 'Tu primera melodía', min: 10, steps: [
-          text('El Himno a la alegría', ['Beethoven lo escribió con notas que van de una en una, así que cae perfecto bajo los dedos. Dedo 1 para el traste 1 y dedo 3 para el traste 3.', 'Escúchalo antes con el botón del altavoz y luego tócalo a tu ritmo: la app te espera.'], null),
+          text('El Himno a la alegría', ['Beethoven lo escribió con notas que van de una en una, así que cae perfecto bajo los dedos. Dedo 1 para el traste 1 y dedo 3 para el traste 3.', 'Escúchalo antes con el botón «Escuchar» y luego tócalo a tu ritmo: la app te espera.'], null),
           notes('himno', 'Himno a la alegría'),
         ],
       },
@@ -71,6 +75,24 @@ export const MODULES = [
   {
     name: 'Primeros acordes',
     lessons: [
+      {
+        id: 27, title: 'Lee el nombre de un acorde', min: 7, steps: [
+          text('La letra es la nota', ['En casi todas las canciones los acordes van con letras. Cada letra es una nota: <b>A</b> es La, <b>B</b> es Si, <b>C</b> es Do… El acorde se llama como su nota principal, la <b>raíz</b>.', 'Toca cada letra para oírla.'], { kind: 'letras' }),
+          quiz('letras'),
+          text('Una m lo cambia todo', ['<b>E</b> sin nada más es Mi <b>mayor</b>: suena alegre. <b>Em</b>, con una <b>m</b> minúscula, es Mi <b>menor</b>: suena más serio. Solo cambia una nota.', 'Tócalos para comparar.'], { kind: 'pair', chords: ['E', 'Em'] }),
+          text('Sostenidos y bemoles', ['<b>#</b> es sostenido: sube la nota un traste. <b>F#</b> es Fa sostenido.', '<b>b</b> es bemol: la baja un traste. <b>Bb</b> es Si bemol. El orden es siempre el mismo: letra, signo y tipo, como en <b>F#m</b>.'], { kind: 'pair', chords: ['F#m', 'Bb'] }),
+          quiz('nombres'),
+        ],
+      },
+      {
+        id: 28, title: 'Lee y arma diagramas', min: 9, steps: [
+          text('Cada parte del dibujo', ['Pulsa los botones para ver qué es cada cosa.'], { kind: 'partes' }),
+          quiz('dibujo'),
+          build(['Em', 'Am', 'C'], 'copia', 'Copia el dibujo', 'Todavía sin guitarra: coloca los dedos en este mástil.'),
+          text('Un acorde en seis cifras', ['A veces verás una postura escrita como <b>x02210</b>. Hay una cifra por cuerda, de la 6 a la 1: el número es el traste, <b>0</b> es al aire y <b>x</b> es que no se toca.', 'Este es x02210: la 6 no suena, la 5 al aire, la 4 y la 3 en el traste 2, la 2 en el 1 y la 1 al aire. Es La menor.'], { kind: 'chord', chord: 'Am' }),
+          build(['Em', 'E', 'D'], 'cifras', 'Del número al mástil', 'Pon la postura que dicen las cifras y te digo qué acorde es.'),
+        ],
+      },
       {
         id: 9, title: 'Mi menor (Em)', min: 8, steps: [
           text('Dos dedos y suenan las seis', ['Un acorde son varias notas a la vez. Mi menor es el más agradecido: dedos 2 y 3 en el traste 2, y se tocan <b>todas</b> las cuerdas.', 'Arquea los dedos para que no rocen las cuerdas de al lado.'], { kind: 'chord', chord: 'Em' }),
@@ -96,6 +118,14 @@ export const MODULES = [
           text('Ya casi te lo sabes', ['Es la forma de La menor subida una cuerda. Se tocan las seis.', 'Compáralo con Mi menor: solo cambia el dedo 1, y pasa de sonar triste a sonar alegre. Esa nota es la <b>tercera</b>, la que decide si un acorde es mayor o menor.'], { kind: 'pair', chords: ['E', 'Am'] }),
           chord('E'),
           changes('E', 'Am', 15),
+        ],
+      },
+      {
+        id: 29, title: 'Ponlos de memoria', min: 9, steps: [
+          text('Del nombre a la mano', ['Cuando tocas una canción solo ves el nombre: no hay dibujo. Aquí entrenas ese salto, primero en la pantalla y luego en la guitarra.'], null),
+          quiz('primeros'),
+          build(['Em', 'Am', 'E'], 'memoria', 'Arma el acorde', 'Te digo el nombre y tú pones los dedos.'),
+          { t: 'cards', chords: ['Em', 'Am', 'E'], rounds: 6, title: 'Ahora en tu guitarra', body: 'Sale un nombre, lo pones y lo tocas. Te escucho.' },
         ],
       },
     ],
@@ -170,11 +200,26 @@ export const MODULES = [
           changes('Dm', 'Am', 20),
         ],
       },
+      {
+        id: 31, title: 'Reconócelos de un vistazo', min: 9, steps: [
+          text('Ya tienes ocho acordes', ['Em, Am, E, D, A, G, C y Dm. Con ellos se toca una cantidad enorme de canciones.', 'Si alguna vez te encuentras una postura y no sabes cómo se llama, ponla en <a href="#identificar">¿Qué acorde es?</a> y la app te lo dice.'], null),
+          quiz('abiertos'),
+          build(['D', 'A', 'G', 'C', 'Dm'], 'memoria', 'Arma el acorde', 'Te digo el nombre y tú pones los dedos.'),
+          { t: 'cards', chords: ['D', 'A', 'G', 'C', 'Dm'], rounds: 10, title: 'Ahora en tu guitarra', body: 'Sale un nombre, lo pones y lo tocas. Te escucho.' },
+        ],
+      },
     ],
   },
   {
     name: 'Séptimas y tu primera canción',
     lessons: [
+      {
+        id: 30, title: 'Los apellidos de un acorde', min: 8, steps: [
+          text('Lo que va detrás añade o cambia una nota', ['<b>7</b> añade la séptima y crea tensión. <b>maj7</b> añade otra séptima, más suave. <b>sus4</b> y <b>sus2</b> quitan la tercera, la nota que decide si es mayor o menor. <b>add9</b> suma una nota más.', 'Tócalos: todos son Do.'], { kind: 'signos', list: ['', '7', 'maj7', 'sus4', 'sus2', 'add9'] }),
+          text('La barra cambia el bajo', ['<b>D/F#</b> se lee «Re con bajo en Fa sostenido». Es Re mayor, pero la nota más grave es Fa#. Escribe cualquier acorde y te lo explico por partes.'], { kind: 'descifra', value: 'D/F#' }),
+          quiz('signos'),
+        ],
+      },
       {
         id: 21, title: 'Séptimas: G7, C7, D7', min: 12, steps: [
           text('Acordes que piden volver a casa', ['Una séptima añade una nota que crea tensión. <b>G7</b> quiere resolver en Do; <b>D7</b>, en Sol.'], { kind: 'pair', chords: ['G7', 'D7', 'C7'] }),
@@ -232,4 +277,4 @@ export const MODULES = [
   },
 ];
 
-export const LESSONS = MODULES.flatMap((m, i) => m.lessons.map((l) => ({ ...l, module: i })));
+export const LESSONS = MODULES.flatMap((m, i) => m.lessons.map((l) => ({ ...l, module: i }))).map((l, i) => ({ ...l, n: i + 1 }));

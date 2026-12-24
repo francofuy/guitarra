@@ -7,7 +7,7 @@ import { chordId } from '../music.js';
 import { addSong, allSongs, getSong, patchSong, prepare, removeSong } from '../songs.js';
 import { arrange, changesOf, parseSong, suggestCapo, uniqueChords } from '../song.js';
 import { CHANGE_GOAL, CLEAN_GOAL, pairKey, state } from '../store.js';
-import { $, $$, ask, cn, html, icon, mount, nn, raw, sheet, toast } from '../ui.js';
+import { $, $$, ask, big, cn, html, icon, lens, mount, nn, raw, sheet, toast } from '../ui.js';
 import { practiceSheet } from './chords.js';
 
 const known = (id) => (state.chords[id] || 0) >= CLEAN_GOAL;
@@ -40,9 +40,9 @@ export function songList(root) {
     return html`<li><a href="#cancion-${s.id}"><span class="t"><b>${s.title}</b><span>${s.artist || (key ? `En ${nn(key.root)}${key.minor ? ' menor' : ''}` : '')}</span></span>
       <span class="chips">${u.slice(0, 6).map((c) => html`<i class="${known(c.id) ? 'on' : ''}">${cn(c.chord)}</i>`)}${u.length > 6 ? html`<i>+${u.length - 6}</i>` : ''}</span><span class="m">${ok} de ${u.length} acordes</span></a></li>`;
   };
-  mount(root, html`<div class="band page"><header class="split"><h1>Canciones</h1><a class="btn" href="#nueva">${icon('mas')}Pegar canción</a></header>
-    ${state.songs.length ? html`<ul class="songs">${state.songs.map(row)}</ul>` : html`<a class="empty" href="#nueva"><b>Pega aquí tu primera canción</b><span>Copia la letra con acordes de cualquier página y la convierto en diagramas, un plan de práctica y un reproductor que te escucha.</span></a>`}
-    <h2>Para empezar</h2><ul class="songs">${allSongs().filter((s) => s.demo).map(row)}</ul></div>`);
+  mount(root, html`<div class="page"><header class="cab"><h1>Canciones</h1><a class="btn" href="#nueva">${icon('mas')}Pegar</a></header>
+    ${state.songs.length ? html`<ul class="songs pantalla lista">${state.songs.map(row)}</ul>` : html`<a class="empty crema" href="#nueva"><b>Pega aquí tu primera canción</b><span>Copia la letra con acordes de cualquier página y la convierto en diagramas, un plan de práctica y un reproductor que te escucha.</span></a>`}
+    <h2>Para empezar</h2><ul class="songs pantalla lista">${allSongs().filter((s) => s.demo).map(row)}</ul></div>`);
   return () => {};
 }
 
@@ -63,13 +63,13 @@ export function songEditor(root, id) {
   const old = id ? getSong(id) : null;
   if (id && (!old || old.demo)) { location.hash = '#canciones'; return () => {}; }
   const seed = old || draft.read();
-  mount(root, html`<div class="band page"><header class="sub"><a class="icon-btn" href="${old ? `#cancion-${id}` : '#canciones'}" aria-label="Volver">${icon('atras')}</a><h1>${old ? 'Editar canción' : 'Pegar canción'}</h1></header>
-    <div class="editor"><div>
+  mount(root, html`<div class="page"><header class="cab con-atras"><a class="icon-btn" href="${old ? `#cancion-${id}` : '#canciones'}" aria-label="Volver">${icon('atras')}</a><h1>${old ? 'Editar canción' : 'Pegar canción'}</h1></header>
+    <div class="editor"><div class="crema">
       <label class="field" for="text">Letra y acordes<textarea id="text" rows="14" spellcheck="false" placeholder="${EXAMPLE}">${seed.text || ''}</textarea></label>
       <p class="hint">Vale con los acordes encima de la letra, entre corchetes <code>[Am]</code> o entre paréntesis, en inglés (Am) o en español (Lam).</p></div>
       <div><div class="row fields"><label class="field" for="title">Título<input id="title" type="text" value="${seed.title || ''}" autocomplete="off"></label><label class="field" for="artist">Artista<input id="artist" type="text" value="${seed.artist || ''}" autocomplete="off"></label></div>
       <label class="field" for="beats">Compás<select id="beats"><option value="4">4 por compás (casi todo)</option><option value="3" ${seed.beats === 3 ? raw('selected') : ''}>3 por compás (vals, ranchera)</option></select></label>
-      <div id="preview" aria-live="polite"></div>
+      <div id="preview" class="crema" aria-live="polite"></div>
       <button class="btn big" id="save" disabled>${old ? 'Guardar cambios' : 'Crear la lección'}</button></div></div></div>`);
   let count = 0;
   let timer = 0;
@@ -120,9 +120,9 @@ export function songView(root, id) {
     const movesOk = moves.every((m) => mark(m) >= CHANGE_GOAL);
     const best = s.best || {};
     const step = (ok, title, body) => html`<li class="${ok ? 'done' : ''}"><span class="tick">${ok ? icon('ok') : ''}</span><div><h3>${title}</h3>${body}</div></li>`;
-    mount(root, html`<div class="band page song"><header class="sub"><a class="icon-btn" href="#canciones" aria-label="Volver a canciones">${icon('atras')}</a><div><h1>${s.title}</h1><p>${[s.artist, key ? `Posturas en ${nn(key.root)} ${key.minor ? 'menor' : 'mayor'}` : '', capo ? `cejilla en el traste ${capo}` : ''].filter(Boolean).join(' · ')}</p></div>
-        <a class="btn big" href="#tocar-${id}">${icon('play')}Tocar</a></header>
-      <div class="tweaks">
+    mount(root, html`<div class="page song"><header class="cab con-atras"><a class="icon-btn" href="#canciones" aria-label="Volver a canciones">${icon('atras')}</a><div><h1>${s.title}</h1><p>${[s.artist, key ? `Posturas en ${nn(key.root)} ${key.minor ? 'menor' : 'mayor'}` : '', capo ? `Cejilla en el traste ${capo}` : ''].filter(Boolean).join('. ')}</p></div></header>
+      <div class="mandos solo">${lens('play-song', 'Tocar', { ic: 'play', size: 118, href: `#tocar-${id}` })}</div>
+      <div class="tweaks crema">
         <div class="stepper" role="group" aria-label="Tono"><span>Tono</span><button data-tone="-1" aria-label="Bajar medio tono">${icon('menos')}</button><output>${(s.tone || 0) > 0 ? '+' : ''}${s.tone || 0}</output><button data-tone="1" aria-label="Subir medio tono">${icon('mas')}</button></div>
         <div class="stepper" role="group" aria-label="Cejilla"><span>Cejilla</span><button data-capo="-1" aria-label="Quitar un traste">${icon('menos')}</button><output>${capo || 'no'}</output><button data-capo="1" aria-label="Añadir un traste">${icon('mas')}</button></div>
         <label class="toggle inline" for="easy"><span>Versión fácil</span><input type="checkbox" role="switch" id="easy" ${s.easy ? raw('checked') : ''}></label>
@@ -130,8 +130,8 @@ export function songView(root, id) {
       </div>
       <h2>Tu plan para aprenderla</h2>
       <ol class="plan">
-        ${step(chordsOk, `Apréndete ${u.length === 1 ? 'el acorde' : `los ${u.length} acordes`}`, html`<div class="cards">${u.map((c, i) => html`<button class="chord-card ${known(c.id) ? 'done' : ''}" data-c="${i}"><b>${cn(c.chord)}</b>${chordDiagram(c.chord, mainVoicing(c.chord))}<span>${known(c.id) ? 'Dominado' : `${Math.min(CLEAN_GOAL, state.chords[c.id] || 0)} de ${CLEAN_GOAL} limpios`}</span></button>`)}</div>`)}
-        ${moves.length ? step(movesOk, `Practica los cambios hasta ${CHANGE_GOAL} por minuto`, html`<div class="marks">${moves.map((m, i) => html`<button data-m="${i}"><span>${cn(m.pair[0])} – ${cn(m.pair[1])}</span><i style="--p:${Math.min(1, mark(m) / CHANGE_GOAL)}"></i><b>${mark(m) || '–'}</b></button>`)}</div>`) : ''}
+        ${step(chordsOk, `Apréndete ${u.length === 1 ? 'el acorde' : `los ${u.length} acordes`}`, html`<div class="cards">${u.map((c, i) => html`<button class="chord-card crema ${known(c.id) ? 'done' : ''}" data-c="${i}">${big(cn(c.chord))}${chordDiagram(c.chord, mainVoicing(c.chord))}<span>${known(c.id) ? 'Dominado' : `${Math.min(CLEAN_GOAL, state.chords[c.id] || 0)} de ${CLEAN_GOAL} limpios`}</span></button>`)}</div>`)}
+        ${moves.length ? step(movesOk, `Practica los cambios hasta ${CHANGE_GOAL} por minuto`, html`<div class="marks crema">${moves.map((m, i) => html`<button data-m="${i}"><span>${cn(m.pair[0])} – ${cn(m.pair[1])}</span><i style="--p:${Math.min(1, mark(m) / CHANGE_GOAL)}"></i><b>${mark(m) || '–'}</b></button>`)}</div>`) : ''}
         ${step(Boolean(best.rhythm), 'Coge el ritmo', html`<div class="row fields"><label class="field" for="pat">Rasgueo<select id="pat">${Object.entries(PATTERNS).filter(([, p]) => p.beats === s.beats).map(([k, p]) => html`<option value="${k}" ${k === s.pattern ? raw('selected') : ''}>${p.name}</option>`)}</select></label>
           <label class="field short" for="bpm">Pulsos por minuto<input id="bpm" type="number" inputmode="numeric" min="40" max="220" value="${s.bpm}"></label>
           <button class="btn quiet" id="tap">Marcar el pulso</button><button class="btn quiet" id="rh">Practicar el ritmo</button></div><p class="hint">Las páginas de acordes no dicen el tempo ni el rasgueo. Pon la canción y toca «Marcar el pulso» al compás. El rasgueo es una propuesta que suena bien, no siempre el original.</p>`)}
@@ -139,7 +139,7 @@ export function songView(root, id) {
         ${step((best.tempo || 0) >= 80, 'Tócala a tempo', html`<p>Empieza al 60 % de velocidad y sube. ${best.tempo ? `Tu mejor resultado a velocidad completa: ${best.tempo} %.` : 'El paso se completa con un 80 % de acordes a velocidad completa.'}</p>`)}
       </ol>
       <h2>Letra y acordes</h2><p class="hint">Toca un acorde para ver su postura y cuánto dura.</p>
-      <div class="sheet-music">${songSheet(lines)}</div>
+      <div class="sheet-music crema">${songSheet(lines)}</div>
       ${s.demo ? '' : html`<div class="row"><a class="btn quiet" href="#editar-${id}">${icon('editar')}Editar</a><button class="btn danger" id="del">${icon('borrar')}Borrar</button></div>`}</div>`);
 
     root.view = { s, events, u, moves, capo };
@@ -185,7 +185,7 @@ function chordSheet(id, i, events, capo) {
     const paint = () => {
       const s = getSong(id);
       const beats = s.durations?.[i] ?? s.per ?? s.beats;
-      mount(body, html`<div class="center">${chordDiagram(e.chord, v)}</div>
+      mount(body, html`<div class="center crema">${chordDiagram(e.chord, v)}</div>
         <div class="setting"><span><b>Dura</b>Las páginas de acordes no lo dicen: ajústalo si al tocar a tempo no coincide.</span><div class="stepper" role="group" aria-label="Pulsos"><button data-b="-1" aria-label="Menos">${icon('menos')}</button><output>${beats} ${beats === 1 ? 'pulso' : 'pulsos'}</output><button data-b="1" aria-label="Más">${icon('mas')}</button></div></div>
         <div class="row"><button class="btn quiet" id="h">${icon('sonar')}Escuchar</button><button class="btn quiet" id="all">Poner esta duración a todos</button></div>`);
       $('#h', body).onclick = () => playVoicing(v.midi.map((m) => (m === null ? null : m + capo)), { arpeggio: true });

@@ -3,11 +3,11 @@ import { clickAt, audio, hush, keepAwake, latency, listen, now, playNote, playVo
 import { mainVoicing } from './chords.js';
 import { verifyVoicing } from './dsp.js';
 import { judgeNote } from './listener.js';
-import { TUNING, chordId, freqToMidi, midiToFreq, mod12 } from './music.js';
+import { TUNING, chordId, freqToMidi, mod12 } from './music.js';
 import { CHANGE_GOAL, addClean, pairKey, recordChanges, state } from './store.js';
 import { PATTERNS, SEQUENCES } from './data/sequences.js';
-import { chordDiagram, neck, openName, patternSlots, tab } from './diagram.js';
-import { $, $$, cn, frame, html, icon, micMessage, mount, nn, nnIn, on } from './ui.js';
+import { chordDiagram, fretboard, describe, neck, openName, patternSlots, rowsFor, tab } from './diagram.js';
+import { $, $$, big, cn, frame, html, icon, knob, lens, micMessage, mount, nn, nnIn, on, panel, raw, say, setLabel, side } from './ui.js';
 
 const FINGER = ['', 'índice', 'medio', 'anular', 'meñique'];
 
@@ -63,8 +63,7 @@ function micRig(el, handler) {
         keepAwake(true);
         return true;
       } catch (e) {
-        const say = $('.say', el);
-        if (say) { say.textContent = micMessage(e); say.dataset.tone = 'miss'; }
+        say(el, micMessage(e), 'miss');
         return false;
       }
     },
@@ -79,30 +78,22 @@ function micRig(el, handler) {
   };
 }
 
-const say = (el, text, tone = '') => {
-  const s = $('.say', el);
-  if (!s) return;
-  s.textContent = text;
-  s.dataset.tone = tone;
-};
-const METER = html`<span class="meter" aria-hidden="true"></span>`;
 const dots = (n, done) => html`<span class="reps" role="img" aria-label="${done} de ${n}">${Array.from({ length: n }, (_, i) => html`<i class="${i < done ? 'on' : ''}"></i>`)}</span>`;
 
 /* ---------- Un acorde, varias veces limpio ---------- */
 
-export function chordCheck(el, { chord, voicing = mainVoicing(chord), reps = 3, capo = 0, onDone = () => {} }) {
+const picture = (chord, voicing, states, wave = false) => fretboard(voicing, { rows: rowsFor(voicing), states, wave, label: describe(chord, voicing) });
+
+export function chordCheck(el, { chord, voicing = mainVoicing(chord), reps = 3, capo = 0, onDone = () => {}, onStrings = null }) {
   let clean = 0;
   let finished = false;
-  mount(el, html`<div class="ex duo">
+  const count = voicing.midi.filter((m) => m !== null).length;
+  mount(el, html`<div class="ex">
+    ${panel({ name: cn(chord), text: `Rasguea una vez. Deja sonar ${count === 6 ? 'las seis cuerdas' : `desde la cuerda ${6 - voicing.frets.findIndex((f) => f >= 0)}`}.`, extra: html`<span class="ex-count"></span>` })}
     <div class="ex-pic"></div>
-    <div class="ex-side">
-      <div class="ex-count"></div>
-      <p class="say" aria-live="polite">Pulsa «Escúchame», rasguea una vez y deja sonar.</p>
-      <div class="row"><button class="btn" id="cc-go">${icon('mic')}<span>Escúchame</span>${METER}</button>
-      <button class="btn quiet" id="cc-play">${icon('sonar')}Cómo suena</button></div>
-    </div></div>`);
-  const draw = (states) => {
-    mount($('.ex-pic', el), chordDiagram(chord, voicing, { states }));
+    <div class="mandos">${side('cc-play', 'Cómo suena', 'sonar')}${lens('cc-go', 'Escucha')}${onStrings ? side('cc-una', 'Una a una', 'cuerdas', { right: true }) : ''}</div></div>`);
+  const draw = (states, wave = false) => {
+    mount($('.ex-pic', el), picture(chord, voicing, states, wave));
     mount($('.ex-count', el), dots(reps, clean));
   };
   draw(null);
@@ -113,39 +104,48 @@ export function chordCheck(el, { chord, voicing = mainVoicing(chord), reps = 3, 
       clean += 1;
       addClean(chordId(chord));
     }
-    draw(r.strings);
+    draw(r.strings, r.ok);
     say(el, r.ok && clean < reps ? `${advice(r, voicing, chord)} ${reps - clean === 1 ? 'Una más.' : `Faltan ${reps - clean}.`}` : advice(r, voicing, chord), r.ok ? 'hit' : 'miss');
     if (clean >= reps) {
       finished = true;
       say(el, `${cn(chord)} dominado: ${reps} rasgueos limpios.`, 'hit');
       rig.stop();
-      $('#cc-go span', el).textContent = 'Repetir';
+      setLabel(el, 'cc-go', 'Repetir');
       onDone({ clean });
     }
   });
   $('#cc-go', el).onclick = async () => {
-    if (rig.live) { rig.stop(); $('#cc-go span', el).textContent = 'Escúchame'; return; }
+    if (rig.live) { rig.stop(); setLabel(el, 'cc-go', 'Escucha'); return; }
     if (finished) { finished = false; clean = 0; draw(null); }
-    if (await rig.start()) { $('#cc-go span', el).textContent = 'Parar'; say(el, `Te escucho. Rasguea ${cn(chord)}.`); }
+    if (await rig.start()) { setLabel(el, 'cc-go', 'Parar'); say(el, `Te escucho. Rasguea ${cn(chord)}.`); }
   };
   $('#cc-play', el).onclick = () => playVoicing(voicing.midi.map((m) => (m === null ? null : m + capo)), { arpeggio: true });
+  if (onStrings) $('#cc-una', el).onclick = onStrings;
   return () => { rig.kill(); hush(); };
+}
+
+/** Un acorde con los dos modos: rasgueo completo o cuerda por cuerda. */
+export function chordPractice(el, { start = 'todo', ...opts }) {
+  let cleanup = null;
+  const open = (m) => {
+    cleanup?.();
+    cleanup = m === 'una' ? stringCheck(el, { ...opts, onDone: start === 'una' ? opts.onDone : undefined, onStrum: () => open('todo') }) : chordCheck(el, { ...opts, onDone: start === 'todo' ? opts.onDone : undefined, onStrings: () => open('una') });
+  };
+  open(start);
+  return () => cleanup?.();
 }
 
 /* ---------- Cuerda por cuerda ---------- */
 
-export function stringCheck(el, { chord, voicing = mainVoicing(chord), capo = 0, onDone = () => {} }) {
+export function stringCheck(el, { chord, voicing = mainVoicing(chord), capo = 0, onDone = () => {}, onStrum = null }) {
   const order = voicing.midi.map((m, s) => (m === null ? -1 : s)).filter((s) => s >= 0);
   const states = voicing.midi.map(() => ({ state: '' }));
   let at = 0;
-  mount(el, html`<div class="ex duo">
+  mount(el, html`<div class="ex">
+    ${panel({ name: cn(chord), text: `Cuerda por cuerda. Pon la postura y empieza por la ${6 - order[0]}.` })}
     <div class="ex-pic"></div>
-    <div class="ex-side">
-      <p class="say" aria-live="polite">Pon la postura completa. Después pulsa las cuerdas de una en una, empezando por la ${6 - order[0]}.</p>
-      <div class="row"><button class="btn" id="sc-go">${icon('mic')}<span>Revisar cuerdas</span>${METER}</button>
-      <button class="btn quiet" id="sc-skip" hidden>Pasar a la siguiente</button></div>
-    </div></div>`);
-  const draw = () => mount($('.ex-pic', el), chordDiagram(chord, voicing, { states }));
+    <div class="mandos">${onStrum ? side('sc-all', 'Todas a la vez', 'acordes') : ''}${lens('sc-go', 'Revisar')}${side('sc-skip', 'Siguiente', 'saltar', { right: true, hidden: true })}</div></div>`);
+  const draw = () => mount($('.ex-pic', el), picture(chord, voicing, states));
   draw();
   const where = (s) => (voicing.frets[s] > 0 ? `traste ${voicing.frets[s]}, ${FINGER[voicing.fingers[s]]}` : 'al aire');
   const next = () => {
@@ -158,7 +158,7 @@ export function stringCheck(el, { chord, voicing = mainVoicing(chord), capo = 0,
     const bad = order.filter((s) => states[s].state !== 'ok');
     rig.stop();
     $('#sc-skip', el).hidden = true;
-    $('#sc-go span', el).textContent = 'Revisar otra vez';
+    setLabel(el, 'sc-go', 'Repetir');
     draw();
     if (bad.length) say(el, `Repasa ${bad.length === 1 ? 'la cuerda' : 'las cuerdas'} ${bad.map((s) => 6 - s).join(', ')}.`, 'miss');
     else say(el, 'Todas las cuerdas suenan limpias.', 'hit');
@@ -185,13 +185,14 @@ export function stringCheck(el, { chord, voicing = mainVoicing(chord), capo = 0,
     if (tries >= 3) $('#sc-skip', el).hidden = false;
   });
   $('#sc-go', el).onclick = async () => {
-    if (rig.live) { rig.stop(); $('#sc-go span', el).textContent = 'Revisar cuerdas'; return; }
+    if (rig.live) { rig.stop(); setLabel(el, 'sc-go', 'Revisar'); return; }
     at = 0;
     states.forEach((_, i) => { states[i] = { state: '' }; });
     states[order[0]] = { state: 'now' };
     draw();
-    if (await rig.start()) { $('#sc-go span', el).textContent = 'Parar'; say(el, `Pulsa solo la cuerda ${6 - order[0]} (${where(order[0])}).`); }
+    if (await rig.start()) { setLabel(el, 'sc-go', 'Parar'); say(el, `Pulsa solo la cuerda ${6 - order[0]} (${where(order[0])}).`); }
   };
+  if (onStrum) $('#sc-all', el).onclick = onStrum;
   $('#sc-skip', el).onclick = () => { tries = 0; next(); if (at < order.length) say(el, `Ahora la cuerda ${6 - order[at]} (${where(order[at])}).`); };
   return () => { rig.kill(); hush(); };
 }
@@ -207,10 +208,9 @@ export function changesDrill(el, { pair, seconds = 60, goal = CHANGE_GOAL, capo 
   let running = false;
   const best = () => state.changes[key] || 0;
   mount(el, html`<div class="ex">
-    <div class="versus">${pair.map((c, i) => html`<figure data-i="${i}"><figcaption>${cn(c)}</figcaption>${chordDiagram(c, voices[i])}</figure>`)}</div>
-    <div class="score"><div><b id="cd-n">0</b><span>cambios</span></div><div><b id="cd-t">${seconds}</b><span>segundos</span></div><div><b id="cd-b">${best() || '–'}</b><span>tu mejor minuto</span></div></div>
-    <p class="say" aria-live="polite">Un rasgueo por acorde, alternando. El reloj arranca con tu primer acorde. Meta: ${goal} por minuto.</p>
-    <div class="row"><button class="btn" id="cd-go">${icon('mic')}<span>Empezar</span>${METER}</button></div></div>`);
+    ${panel({ top: html`<div class="score"><div><b id="cd-n">0</b><span>cambios</span></div><div><b id="cd-t">${seconds}</b><span>segundos</span></div><div><b id="cd-b">${best() || '–'}</b><span>tu récord</span></div></div>`, text: `Un rasgueo por acorde. El reloj arranca con el primero. Meta: ${goal} por minuto.` })}
+    <div class="versus">${pair.map((c, i) => html`<figure class="crema" data-i="${i}"><figcaption>${big(cn(c))}</figcaption>${chordDiagram(c, voices[i])}</figure>`)}</div>
+    <div class="mandos">${lens('cd-go', 'Empezar')}</div></div>`);
   const paint = () => {
     $$('figure', el).forEach((f, i) => f.classList.toggle('now', running && i === target));
     $('#cd-n', el).textContent = count;
@@ -220,7 +220,7 @@ export function changesDrill(el, { pair, seconds = 60, goal = CHANGE_GOAL, capo 
     const rate = Math.round((count * 60) / seconds);
     const top = recordChanges(key, rate);
     rig.stop();
-    $('#cd-go span', el).textContent = 'Otra vez';
+    setLabel(el, 'cd-go', 'Otra vez');
     $('#cd-b', el).textContent = top;
     $('#cd-t', el).textContent = seconds;
     paint();
@@ -244,9 +244,9 @@ export function changesDrill(el, { pair, seconds = 60, goal = CHANGE_GOAL, capo 
     paint();
   });
   $('#cd-go', el).onclick = async () => {
-    if (running) { running = false; endsAt = 0; rig.stop(); $('#cd-go span', el).textContent = 'Empezar'; paint(); return; }
+    if (running) { running = false; endsAt = 0; rig.stop(); setLabel(el, 'cd-go', 'Empezar'); paint(); return; }
     count = 0; target = 0; endsAt = 0;
-    if (await rig.start()) { running = true; $('#cd-go span', el).textContent = 'Parar'; say(el, `Empieza con ${cn(pair[0])}.`); paint(); }
+    if (await rig.start()) { running = true; setLabel(el, 'cd-go', 'Parar'); say(el, `Empieza con ${cn(pair[0])}.`); paint(); }
   };
   on(el, 'click', 'figure', (f) => { if (!running) playVoicing(voices[Number(f.dataset.i)].midi); });
   return () => { running = false; rig.kill(); hush(); };
@@ -264,11 +264,9 @@ export function noteRun(el, { seq, onDone = () => {} }) {
   let misses = 0;
   let timers = [];
   mount(el, html`<div class="ex">
-    <div class="ex-neck"></div><div class="ex-tab"></div>
-    <p class="say" aria-live="polite">Toca las notas en orden. La app espera a que aciertes cada una.</p>
-    <div class="row"><button class="btn" id="nr-go">${icon('mic')}<span>Empezar</span>${METER}</button>
-    <button class="btn quiet" id="nr-play">${icon('sonar')}Escuchar</button>
-    <button class="btn quiet" id="nr-skip" hidden>Saltar nota</button></div></div>`);
+    ${panel({ text: 'Toca las notas en orden. Te espero hasta que aciertes cada una.' })}
+    <div class="ex-neck"></div><div class="ex-tab crema"></div>
+    <div class="mandos">${side('nr-play', 'Escuchar', 'sonar')}${lens('nr-go', 'Empezar')}${side('nr-skip', 'Saltar', 'saltar', { right: true, hidden: true })}</div></div>`);
   const draw = (cls = 'target') => {
     const n = notes[Math.min(at, notes.length - 1)];
     mount($('.ex-neck', el), neck({ from, to: Math.max(from + 5, max), dots: [{ s: n.s, f: n.f, label: n.d || '', cls }], label: `Cuerda ${6 - n.s}, ${n.f ? `traste ${n.f}` : 'al aire'}` }));
@@ -284,7 +282,7 @@ export function noteRun(el, { seq, onDone = () => {} }) {
     if (at < notes.length) { draw(); return; }
     rig.stop();
     draw('hit');
-    $('#nr-go span', el).textContent = 'Repetir';
+    setLabel(el, 'nr-go', 'Repetir');
     $('#nr-skip', el).hidden = true;
     say(el, misses ? `Completa, con ${misses} ${misses === 1 ? 'tropiezo' : 'tropiezos'}.` : 'Completa y sin un solo fallo.', 'hit');
     onDone({ misses });
@@ -306,9 +304,9 @@ export function noteRun(el, { seq, onDone = () => {} }) {
   const stopDemo = () => { timers.forEach(clearTimeout); timers = []; hush(); };
   $('#nr-go', el).onclick = async () => {
     stopDemo();
-    if (rig.live) { rig.stop(); $('#nr-go span', el).textContent = 'Seguir'; $('#nr-skip', el).hidden = true; return; }
+    if (rig.live) { rig.stop(); setLabel(el, 'nr-go', 'Seguir'); $('#nr-skip', el).hidden = true; return; }
     if (at >= notes.length) { at = 0; misses = 0; draw(); }
-    if (await rig.start()) { $('#nr-go span', el).textContent = 'Parar'; $('#nr-skip', el).hidden = false; say(el, `Empieza: ${place(notes[at])}.`); }
+    if (await rig.start()) { setLabel(el, 'nr-go', 'Parar'); $('#nr-skip', el).hidden = false; say(el, `Empieza: ${place(notes[at])}.`); }
   };
   $('#nr-skip', el).onclick = () => { misses += 1; step(); };
   $('#nr-play', el).onclick = async () => {
@@ -335,12 +333,9 @@ export function rhythmDrill(el, { pattern, bpm = 70, bars = 4, chord, onDone = (
   let stopFrame = null;
   let speed = bpm;
   mount(el, html`<div class="ex">
-    ${patternSlots(p)}
-    <p class="hint">El punto bajo cada flecha indica si llegaste antes (izquierda) o después (derecha).</p>
-    <p class="say" aria-live="polite">Toca ${cn(chord)} con el clic durante ${bars} compases. Con auriculares sale mejor.</p>
-    <div class="row"><button class="btn" id="rd-go">${icon('mic')}<span>Empezar</span>${METER}</button>
-    <button class="btn quiet" id="rd-demo">${icon('sonar')}Escuchar</button>
-    <div class="stepper" role="group" aria-label="Velocidad"><button data-d="-5" aria-label="Más lento">${icon('menos')}</button><output id="rd-bpm">${speed}</output><button data-d="5" aria-label="Más rápido">${icon('mas')}</button></div></div></div>`);
+    ${panel({ top: patternSlots(p), text: `Toca ${cn(chord)} con el clic. Son ${bars} compases. Con auriculares sale mejor.` })}
+    <p class="hint center">La luz bajo cada flecha se mueve a la izquierda si llegas antes y a la derecha si llegas tarde.</p>
+    <div class="mandos">${side('rd-demo', 'Escuchar', 'sonar')}${lens('rd-go', 'Empezar')}<div class="lado der de-perilla">${knob('rd-vel', { value: speed, min: 40, max: 180, step: 5, label: 'Pulsos por minuto', size: 62 })}<span><output id="rd-bpm">${speed}</output> bpm</span></div></div></div>`);
   const mark = (i, err) => {
     const dot = $(`.slot[data-i="${i}"] em`, el);
     if (err === null) { dot.className = 'lost'; dot.style.setProperty('--x', 0); return; }
@@ -380,7 +375,7 @@ export function rhythmDrill(el, { pattern, bpm = 70, bars = 4, chord, onDone = (
     const r = run;
     halt();
     rig.stop();
-    $('#rd-go span', el).textContent = 'Otra vez';
+    setLabel(el, 'rd-go', 'Otra vez');
     if (r.demo) { say(el, 'Tu turno.'); return; }
     const hits = r.expected.filter((x) => typeof x.err === 'number');
     const good = hits.filter((x) => Math.abs(x.err) < ON_TIME).length / r.expected.length;
@@ -403,11 +398,13 @@ export function rhythmDrill(el, { pattern, bpm = 70, bars = 4, chord, onDone = (
     if (best && typeof best.x.err !== 'number') { best.x.err = best.err; mark(best.x.i, best.err); } else if (t > run.start - 0.1 && t < run.end) run.extra += 1;
   });
   $('#rd-go', el).onclick = async () => {
-    if (run) { halt(); rig.stop(); hush(); $('#rd-go span', el).textContent = 'Empezar'; return; }
-    if (await rig.start()) { $('#rd-go span', el).textContent = 'Parar'; begin(false); }
+    if (run) { halt(); rig.stop(); hush(); setLabel(el, 'rd-go', 'Empezar'); return; }
+    if (await rig.start()) { setLabel(el, 'rd-go', 'Parar'); begin(false); }
   };
-  $('#rd-demo', el).onclick = async () => { halt(); rig.stop(); hush(); await audio(); $('#rd-go span', el).textContent = 'Parar'; begin(true); };
-  on(el, 'click', '[data-d]', (b) => { if (run) return; speed = Math.max(40, Math.min(180, speed + Number(b.dataset.d))); $('#rd-bpm', el).textContent = speed; });
+  $('#rd-demo', el).onclick = async () => { halt(); rig.stop(); hush(); await audio(); setLabel(el, 'rd-go', 'Parar'); begin(true); };
+  $('#rd-vel', el).oninput = (e) => { speed = Number(e.target.value); $('#rd-bpm', el).textContent = speed; };
+  // Cambiar la velocidad a media ronda la corta: los golpes ya no valdrían.
+  $('#rd-vel', el).onchange = () => { if (run) { halt(); rig.stop(); hush(); setLabel(el, 'rd-go', 'Empezar'); say(el, `Ahora a ${speed}. Pulsa para empezar.`); } };
   return () => { halt(); rig.kill(); hush(); };
 }
 
@@ -420,18 +417,18 @@ export function flashcards(el, { chords, rounds = 10, onDone = () => {} }) {
   let times = [];
   let slow = [];
   mount(el, html`<div class="ex">
-    <div class="flash"><b>?</b><div class="flash-pic"></div></div>
-    <p class="say" aria-live="polite">Te digo un acorde y lo tocas de memoria. ${rounds} rondas.</p>
-    <div class="row"><button class="btn" id="fc-go">${icon('mic')}<span>Empezar</span>${METER}</button><button class="btn quiet" id="fc-see" hidden>Ver postura</button></div></div>`);
+    <div class="flash">${panel({ name: '?', text: `Te digo un acorde y lo tocas. Son ${rounds} rondas.` })}</div><div class="flash-pic"></div>
+    <div class="mandos">${lens('fc-go', 'Empezar')}${side('fc-see', 'Ver postura', 'pista', { right: true, hidden: true })}</div></div>`);
+  const title = (t) => { $('.flash .nota', el).outerHTML = String(big(t)); };
   const next = () => {
     if (times.length >= rounds) {
       rig.stop();
       const avg = times.reduce((a, b) => a + b, 0) / times.length;
       slow.sort((a, b) => b.t - a.t);
-      $('.flash b', el).textContent = `${avg.toFixed(1)} s`;
+      title(`${avg.toFixed(1)} s`);
       mount($('.flash-pic', el), '');
       $('#fc-see', el).hidden = true;
-      $('#fc-go span', el).textContent = 'Otra vez';
+      setLabel(el, 'fc-go', 'Otra vez');
       say(el, `Media por acorde. El que más te costó: ${cn(slow[0].c)}.`, 'hit');
       onDone({ avg });
       return;
@@ -441,7 +438,7 @@ export function flashcards(el, { chords, rounds = 10, onDone = () => {} }) {
     if (current && chordId(c) === chordId(current) && left.length) { left.unshift(c); c = left.pop(); }
     current = c;
     shownAt = performance.now();
-    $('.flash b', el).textContent = cn(c);
+    title(cn(c));
     mount($('.flash-pic', el), '');
   };
   const rig = micRig(el, (e) => {
@@ -456,11 +453,11 @@ export function flashcards(el, { chords, rounds = 10, onDone = () => {} }) {
     say(el, `Bien, ${t.toFixed(1)} s. ${times.length} de ${rounds}.`, 'hit');
     next();
   });
-  $('#fc-see', el).onclick = () => { if (current) mount($('.flash-pic', el), chordDiagram(current, mainVoicing(current))); };
+  $('#fc-see', el).onclick = () => { if (current) mount($('.flash-pic', el), picture(current, mainVoicing(current))); };
   $('#fc-go', el).onclick = async () => {
-    if (rig.live) { rig.stop(); $('#fc-go span', el).textContent = 'Empezar'; return; }
+    if (rig.live) { rig.stop(); setLabel(el, 'fc-go', 'Empezar'); return; }
     times = []; slow = []; left = []; current = null;
-    if (await rig.start()) { $('#fc-go span', el).textContent = 'Parar'; $('#fc-see', el).hidden = false; say(el, 'Rasguea el acorde que ves.'); next(); }
+    if (await rig.start()) { setLabel(el, 'fc-go', 'Parar'); $('#fc-see', el).hidden = false; say(el, 'Rasguea el acorde que ves.'); next(); }
   };
   return () => rig.kill();
 }
@@ -473,18 +470,20 @@ export function tuner(el, { onDone = () => {} } = {}) {
   let steady = 0;
   let lastHeard = 0;
   const done = new Set();
-  mount(el, html`<div class="ex tuner">
-    <div class="dial"><div class="dial-note"><b>–</b><span>Pulsa una cuerda</span></div>
-      <div class="scale" aria-hidden="true">${Array.from({ length: 21 }, (_, i) => html`<i class="${i === 10 ? 'mid' : i % 5 === 0 ? 'big' : ''}"></i>`)}<div class="needle"></div></div>
-      <div class="ends"><span>Baja: tensa</span><span>Alta: afloja</span></div></div>
-    <div class="pegs">${TUNING.map((m, s) => html`<button data-s="${s}" aria-pressed="false"><b>${openName(s)}</b><span>${6 - s}</span></button>`)}</div>
-    <p class="say" aria-live="polite">Detecto la cuerda sola. Si está muy desafinada, toca su botón para fijarla y oír cómo debe sonar.</p>
-    <div class="row"><button class="btn" id="tu-go">${icon('mic')}<span>Afinar</span>${METER}</button></div></div>`);
-  const dial = $('.dial', el);
+  mount(el, html`<div class="ex tuner"><section class="crema vu" aria-label="Aguja">${meterFace()}<b class="nota" aria-hidden="true">–</b><span class="cents" aria-hidden="true"></span></section>
+    <p class="say lectura" aria-live="polite"><strong>Toca el micrófono</strong> <span>Reconozco la cuerda sola</span></p>
+    <div class="clavijero">${headstock()}${TUNING.map((m, s) => html`<button class="clavija ${s < 3 ? 'iz' : 'de'}" data-s="${s}" style="--y:${[640, 556, 472, 472, 556, 640][s]}" aria-pressed="false" aria-label="Cuerda ${6 - s}, ${openName(s)}"><i></i><b class="nota" data-l="${openName(s).length}">${openName(s)}</b><em>${icon('ok')}</em></button>`)}${lens('tu-go', 'Afinar', { size: 90 })}</div></div>`);
+  const box = $('.tuner', el);
+  const strings = $$('.cuerda', el);
+  let shown = '';
+  // El mensaje solo cambia cuando cambia la instrucción; si no, un lector de pantalla no pararía de hablar.
+  const tell = (key, main, more, tone = '') => { if (shown === key) return; shown = key; mount($('.say', el), html`<strong>${main}</strong> <span>${more}</span>`); $('.say', el).dataset.tone = tone; };
+  const needle = (cents, on) => { box.dataset.on = on; box.style.setProperty('--g', `${Math.max(-50, Math.min(50, cents)) * 0.96}deg`); };
+  const point = (s) => $$('.clavija', el).forEach((b, i) => b.classList.toggle('now', i === s));
   const rig = micRig(el, (e) => {
     if (e.type !== 'level') return;
     if (!e.pitch || e.pitch.clarity < 0.88) {
-      if (now() - lastHeard > 1.2) { recent = []; steady = 0; dial.dataset.on = ''; }
+      if (now() - lastHeard > 1.2) { recent = []; steady = 0; needle(-50, ''); $('.cents', el).textContent = ''; }
       return;
     }
     lastHeard = now();
@@ -495,29 +494,63 @@ export function tuner(el, { onDone = () => {} } = {}) {
     if (recent.length > 6) recent.shift();
     const cents = recent.map((r) => r.cents).sort((a, b) => a - b)[recent.length >> 1];
     const good = Math.abs(cents) <= 5;
-    dial.dataset.on = good ? 'good' : 'off';
-    dial.style.setProperty('--x', Math.max(-50, Math.min(50, cents)) / 50);
-    $('.dial-note b', el).textContent = openName(s);
-    $('.dial-note span', el).textContent = good ? 'Afinada' : Math.abs(cents) > 90 ? `Cuerda ${6 - s}: muy ${cents < 0 ? 'baja' : 'alta'}` : `Cuerda ${6 - s}: ${Math.abs(Math.round(cents))} centésimas ${cents < 0 ? 'baja' : 'alta'}`;
-    $$('.pegs button', el).forEach((b, i) => b.classList.toggle('now', i === s));
+    needle(cents, good ? 'good' : 'off');
+    $('.vu .nota', el).textContent = openName(s);
+    $('.cents', el).textContent = Math.abs(cents) > 200 ? '' : `${cents > 0 ? '+' : cents < -0.5 ? '−' : ''}${Math.abs(Math.round(cents))}`;
+    point(s);
+    const far = Math.abs(cents) > 90 ? 'muy' : 'un poco';
+    if (good) tell(`ok${s}`, 'Afinada', `Cuerda ${6 - s}, perfecta`, 'hit');
+    else tell(`${s}${cents < 0}${far}`, cents < 0 ? 'Aprieta la clavija' : 'Afloja la clavija', `Cuerda ${6 - s}, suena ${far} ${cents < 0 ? 'grave' : 'aguda'}`);
     steady = good ? steady + 1 : 0;
     if (steady === 10 && !done.has(s)) {
       done.add(s);
-      $(`.pegs [data-s="${s}"]`, el).classList.add('done');
-      say(el, done.size === 6 ? 'Las seis cuerdas están afinadas.' : `Cuerda ${6 - s} afinada. ${done.size === 5 ? 'Queda una.' : `Quedan ${6 - done.size}.`}`, 'hit');
-      if (done.size === 6) onDone({});
+      $(`.clavija[data-s="${s}"]`, el).classList.add('done');
+      strings[s].classList.add('done', 'vib');
+      if (done.size === 6) {
+        rig.stop();
+        setLabel(el, 'tu-go', 'Repetir', 'mic');
+        point(-1);
+        strings.forEach((x) => x.classList.add('vib'));
+        tell('fin', 'Lista para tocar', 'Las seis cuerdas están en su sitio', 'hit');
+        playVoicing([40, 47, 52, 55, 59, 64]);
+        onDone({});
+      } else tell(`hecha${s}`, 'Afinada', `Cuerda ${6 - s}. ${done.size === 5 ? 'Queda una' : `Quedan ${6 - done.size}`}`, 'hit');
     }
   });
-  on(el, 'click', '.pegs button', (b) => {
+  on(el, 'animationend', '.cuerda', (n) => n.classList.remove('vib'));
+  on(el, 'click', '.clavija', (b) => {
     const s = Number(b.dataset.s);
     locked = locked === s ? null : s;
     recent = []; steady = 0;
-    $$('.pegs button', el).forEach((x, i) => x.setAttribute('aria-pressed', String(i === locked)));
-    if (locked !== null) { playNote(TUNING[s]); say(el, `Fijada la cuerda ${6 - s} (${openName(s)}, ${midiToFreq(TUNING[s]).toFixed(1)} Hz). Tócala de nuevo para soltarla.`); }
+    $$('.clavija', el).forEach((x, i) => x.setAttribute('aria-pressed', String(i === locked)));
+    if (locked === null) { tell('suelta', 'Reconozco la cuerda sola', rig.live ? 'Pulsa una y déjala sonar' : 'Toca el micrófono para empezar'); return; }
+    playNote(TUNING[s]);
+    strings[s].classList.add('vib');
+    $('.vu .nota', el).textContent = openName(s);
+    point(s);
+    tell(`fija${s}`, `Así suena ${openName(s)}`, `Cuerda ${6 - s} fijada. Tócala otra vez para soltarla`);
   });
   $('#tu-go', el).onclick = async () => {
-    if (rig.live) { rig.stop(); dial.dataset.on = ''; $('#tu-go span', el).textContent = 'Afinar'; return; }
-    if (await rig.start()) { $('#tu-go span', el).textContent = 'Parar'; say(el, 'Pulsa una cuerda y déjala sonar.'); }
+    if (rig.live) { rig.stop(); needle(-50, ''); setLabel(el, 'tu-go', 'Afinar', 'mic'); tell('pausa', 'En pausa', 'Toca el micrófono para seguir'); return; }
+    if (done.size === 6) { done.clear(); $$('.clavija.done, .cuerda.done', el).forEach((n) => n.classList.remove('done')); }
+    if (await rig.start()) { setLabel(el, 'tu-go', 'Parar', 'stop'); tell('oye', 'Pulsa una cuerda', 'Una sola, y déjala sonar'); } else shown = '';
   };
   return () => { rig.kill(); hush(); };
+}
+
+/** Esfera de la aguja: 50 centésimas a cada lado, con la zona afinada marcada. */
+function meterFace() {
+  const [cx, cy, r] = [183, 196, 150];
+  const at = (c, k) => { const a = (c * 0.96 * Math.PI) / 180; return `${(cx + k * Math.sin(a)).toFixed(1)} ${(cy - k * Math.cos(a)).toFixed(1)}`; };
+  const ticks = [];
+  for (let c = -50; c <= 50; c += 5) if (c) { const big = c % 25 === 0 ? 20 : c % 10 === 0 ? 12 : 7; ticks.push(`<path d="M${at(c, r)}L${at(c, r + big)}" stroke-width="${big > 7 ? 3 : 1.8}"/>`); }
+  return raw(`<svg viewBox="0 0 366 206" aria-hidden="true"><path class="zona" d="M${at(-5, r + 9)}A${r + 9} ${r + 9} 0 0 1 ${at(5, r + 9)}"/><g class="rayas">${ticks.join('')}</g><text x="24" y="146">Floja</text><text x="342" y="146" text-anchor="end">Tensa</text><g class="aguja"><path d="M${cx} ${cy}V${cy - r + 4}"/></g><circle class="eje" cx="${cx}" cy="${cy}" r="67"/><circle class="aro-eje" cx="${cx}" cy="${cy}" r="63"/></svg>`);
+}
+
+/** Clavijero visto de frente: 6, 5 y 4 a la izquierda; 3, 2 y 1 a la derecha. */
+function headstock() {
+  const post = [[136, 640], [145, 556], [154, 472], [236, 472], [245, 556], [254, 640]];
+  const nut = [149, 167.4, 185.8, 204.2, 222.6, 241];
+  const w = [4.3, 3.6, 2.9, 2.2, 1.7, 1.4];
+  return raw(`<svg viewBox="0 410 390 440" aria-hidden="true"><defs><linearGradient id="hs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--pala1)"/><stop offset="1" stop-color="var(--pala2)"/></linearGradient><radialGradient id="hp" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#c0c9cc"/><stop offset="1" stop-color="#6c777c"/></radialGradient><linearGradient id="he" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#8f9a9f"/><stop offset="1" stop-color="#e3e8ea"/></linearGradient><linearGradient id="hw" x1="0" x2="1"><stop offset="0" stop-color="#2a0f0d"/><stop offset=".5" stop-color="#57261d"/><stop offset="1" stop-color="#260c0b"/></linearGradient></defs>${post.map(([, y], i) => `<rect x="${i < 3 ? 82 : 276}" y="${y - 7}" width="32" height="14" rx="3" fill="url(#he)"/>`).join('')}<path d="M104 456C104 432 146 416 195 416 244 416 286 432 286 456L278 640C276 690 254 700 252 736H138C136 700 114 690 112 640Z" fill="url(#hs)" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M138 744H252V850H138Z" fill="url(#hw)"/><path d="M138 800H252" stroke="#e6d3c6" stroke-width="4"/><rect x="135" y="734" width="120" height="11" rx="2.5" fill="#fff4e4"/>${post.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="14" fill="url(#hp)" stroke="#1a1010" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="5" fill="#2a1d1c"/>`).join('')}${post.map(([x, y], i) => `<path class="cuerda ${i < 3 ? 'gruesa' : ''}" d="M${x + (i < 3 ? 9 : -9)} ${y}L${nut[i]} 736V850" stroke-width="${w[i]}"/>`).join('')}</svg>`);
 }
