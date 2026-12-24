@@ -1,0 +1,22 @@
+{
+  "name": "Cejilla: aprende guitarra",
+  "short_name": "Cejilla",
+  "description": "Curso de guitarra desde cero que escucha lo que tocas.",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#5a1026",
+  "theme_color": "#5a1026",
+  "categories": ["education", "music"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Afinador", "url": "./#afinador" },
+    { "name": "Mis canciones", "url": "./#canciones" }
+  ]
+}

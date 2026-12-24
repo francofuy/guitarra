@@ -1,0 +1,12 @@
+{
+  "name": "cejilla",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA para aprender guitarra desde cero, con escucha por micrófono",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
