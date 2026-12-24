@@ -1,5 +1,5 @@
 // Guarda toda la app para que funcione sin conexión. Al cambiar algún archivo, sube VERSION.
-const VERSION = 'cejilla-4';
+const VERSION = 'cejilla-5';
 const FILES = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './fonts/archivo-notas.woff2', './fonts/inter-latin-wght-normal.woff2',

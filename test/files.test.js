@@ -66,3 +66,9 @@ test('los patrones cuadran con su compás y las canciones de ejemplo están comp
 test('las figuras de patrón de las lecciones existen', () => {
   for (const l of LESSONS) for (const s of l.steps) if (s.fig?.kind === 'pattern') assert.ok(PATTERNS[s.fig.name], s.fig.name);
 });
+
+test('solo vertical: el manifest lo pide y el aviso usa la misma condición en CSS y en JS', () => {
+  assert.equal(JSON.parse(readFileSync(new URL('manifest.webmanifest', pub), 'utf8')).orientation, 'portrait');
+  const css = /@media(\(min-aspect-ratio[^{]+)\{#gira/.exec(readFileSync(new URL('css/app.css', pub), 'utf8'))[1];
+  assert.ok(readFileSync(new URL('js/nativo.js', pub), 'utf8').includes(`matchMedia('${css}')`), css);
+});
