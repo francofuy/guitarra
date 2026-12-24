@@ -28,8 +28,8 @@
 
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;background:var(--base);scroll-padding:14px 0 130px}
-body{margin:0;color:var(--fg);font:17px/1.45 var(--ui);font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px))}
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;background:var(--base);scroll-padding:14px 0 130px}
+body{margin:0;color:var(--fg);font:17px/1.45 var(--ui);font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior-y:none;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px))}
 body::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;background:var(--fondo)}
 h1,h2,h3{margin:0;font-weight:700;text-wrap:balance}
 h1{font-size:34px;line-height:38px;letter-spacing:-.6px}h2{font-size:23px;line-height:28px;letter-spacing:-.4px}h3{font-size:18px;line-height:23px;letter-spacing:-.2px}
@@ -37,7 +37,7 @@ p{margin:0;text-wrap:pretty}ul,ol,dl,dd,figure{margin:0;padding:0;list-style:non
 a{color:inherit}code{font:600 .92em ui-monospace,Menlo,Consolas,monospace}
 button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{border:0;padding:0;background:none;cursor:pointer}
-button,a,input,summary,label{touch-action:manipulation}
+button,a,input,summary,label{touch-action:pan-x pan-y}a,img,svg{-webkit-user-drag:none}input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--ok-f);outline-offset:3px}
 .crema :focus-visible{outline-color:var(--okd)}
@@ -163,7 +163,7 @@ body[data-tab=inicio]{overflow-x:clip}
 .mastil .s-now .hilo{stroke-width:7}
 :is(.s-aire,.s-traste,.s-sobra,.s-muda) .hilo{stroke:var(--no)}:is(.s-aire,.s-traste,.s-sobra,.s-muda).dedo circle{fill:var(--no)}.mastil :is(.aire,.no):is(.s-aire,.s-traste,.s-sobra,.s-muda){stroke:var(--no-f)}
 .tabla{position:relative;max-width:380px;margin:auto}.tabla .mastil{max-width:none}
-.celdas{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:calc(var(--cab)/var(--alto)*100%) repeat(var(--filas),calc(var(--fila)/var(--alto)*100%));touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.celdas{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:calc(var(--cab)/var(--alto)*100%) repeat(var(--filas),calc(var(--fila)/var(--alto)*100%));touch-action:pan-y}
 .celdas button{border-radius:14px;touch-action:pan-y}.celdas button:focus-visible{outline-offset:-3px}.tabla.quieta{pointer-events:none}
 @media(hover:hover){.celdas button:hover{background:rgba(255,255,255,.1)}}
 

@@ -1,5 +1,6 @@
 import { audio } from './audio.js';
 import './install.js';
+import './nativo.js';
 import { state } from './store.js';
 import { $, $$, html, icon, mount } from './ui.js';
 import { chords } from './views/chords.js';
