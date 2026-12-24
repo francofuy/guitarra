@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HOME, SAFE, artistDir, match, paths, rank, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
+import { artistDir, guess, HOME, match, paths, rank, readArtist, readSearch, readSong, SAFE } from '../public/js/lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../public/js/song.js';
 import { createRelay } from '../relay.js';
 import worker from '../cloudflare/puente.js';
@@ -169,4 +169,18 @@ test('el puente de Cloudflare atiende solo a la app y con las mismas direcciones
   assert.equal((await call(search)).status, 404);
   reply = () => { throw new Error('sin red'); };
   assert.equal((await call('/lacuerda/ana/')).status, 502);
+});
+
+test('distingue la canción de un artista de la que cantan varios', () => {
+  const song = (title, artist, n = 1) => ({ title, artist, dir: artist.toLowerCase().replace(/\W/g, '_'), file: title.toLowerCase().replace(/\W/g, '_'), versions: Array.from({ length: n }, (_, i) => i + 1) });
+  const found = [song('Otra cosa', 'Uno'), song('Luna llena', 'Uno'), song('Luna llena', 'Dos', 3), song('Luna llena', 'Tres', 0), song('Luna llena de abril', 'Dos', 5)];
+  // Primero el título exacto con más versiones; las que solo tienen tablatura no se pueden aprender aquí.
+  const many = guess(found, 'luna llena');
+  assert.deepEqual(many.hits.map((s) => [s.artist, s.title]), [['Dos', 'Luna llena'], ['Uno', 'Luna llena'], ['Dos', 'Luna llena de abril']]);
+  assert.equal(many.one, false);
+  for (const q of ['uno luna llena', 'Luna Llena UNO']) {
+    const r = guess(found, q);
+    assert.deepEqual([r.one, r.hits.length, r.hits[0].artist], [true, 1, 'Uno'], q);
+  }
+  assert.deepEqual(guess(found, 'nada de esto'), { hits: [], one: false });
 });

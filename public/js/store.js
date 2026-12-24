@@ -7,6 +7,7 @@ const EMPTY = {
   chords: {}, // acorde -> rasgueos limpios
   changes: {}, // par -> mejor marca por minuto
   songs: [],
+  recent: [], // cantantes abiertos en el buscador: { dir, name }
   days: {}, // fecha local -> segundos practicados
 };
 

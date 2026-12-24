@@ -67,6 +67,18 @@ export function match(song, q) {
 /** Las que más se parecen primero; a igual parecido, el orden de LaCuerda. */
 export const rank = (songs, q) => [2, 1, 0].flatMap((n) => songs.filter((s) => match(s, q) === n));
 
+/**
+ * Qué se buscaba, a partir de los resultados: `hits`, las canciones con acordes que llevan todo lo escrito, y `one`,
+ * si todas son del mismo artista. «juanes la camisa negra» es una canción de uno; «rayando el sol», una que cantan varios.
+ */
+export function guess(songs, q) {
+  const fit = songs.filter((s) => s.versions.length && match(s, q));
+  // LaCuerda no dice cuál es la conocida. La que más gente ha transcrito, contando todas las del mismo artista, suele serlo.
+  const fame = (s) => fit.reduce((n, x) => n + (x.dir === s.dir ? x.versions.length : 0), 0);
+  const hits = [2, 1].flatMap((n) => fit.filter((s) => match(s, q) === n).sort((a, b) => fame(b) - fame(a)));
+  return { hits, one: hits.length > 0 && hits.every((s) => s.dir === hits[0].dir) };
+}
+
 /** Si la página es la de un artista, su dirección; si no, ''. */
 export const artistDir = (html) => (/<div class='bTit'>/.test(html) && /<link rel='canonical' href='https:\/\/acordes\.lacuerda\.net\/([a-z0-9_]{1,90})\/'/.exec(html)?.[1]) || '';
 

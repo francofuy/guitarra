@@ -48,8 +48,7 @@ export function songList(root) {
     <div id="buscador"></div><div id="mias">${state.songs.length ? html`<h2>Tus canciones</h2>` : ''}
     ${state.songs.length ? html`<ul class="songs pantalla lista">${state.songs.map(row)}</ul>` : html`<a class="empty crema" href="#nueva"><b>O pega una letra con acordes</b><span>Vale la de cualquier página. La convierto en diagramas, un plan de práctica y un reproductor que te escucha.</span></a>`}
     <h2>Para empezar</h2><ul class="songs pantalla lista">${allSongs().filter((s) => s.demo).map(row)}</ul></div></div>`);
-  searchBox($('#buscador', root), { onBusy: (on) => { $('#mias', root).hidden = on; } });
-  return () => {};
+  return searchBox($('#buscador', root), { onBusy: (on) => { $('#mias', root).hidden = on; $('.page', root).classList.toggle('buscando', on); } });
 }
 
 const EXAMPLE = `[Verso]

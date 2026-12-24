@@ -38,7 +38,7 @@ npm test
 
 ## Buscador de canciones
 
-Usa LaCuerda.net con permiso de su autor. Pide solo la canción que se busca o se abre, espera 5 segundos entre consultas (lo que indica su `robots.txt`), no copia su catálogo y muestra siempre quién hizo la transcripción y el enlace a la página original.
+Usa LaCuerda.net con permiso de su autor. Pide solo lo que se busca o se abre (la canción y, cuando se pone un disco, la lista de ese cantante), espera 5 segundos entre consultas (lo que indica su `robots.txt`), no copia su catálogo y muestra siempre quién hizo la transcripción y el enlace a la página original.
 
 LaCuerda no deja que otra web la lea desde el navegador, así que hace falta una de estas tres cosas:
 
