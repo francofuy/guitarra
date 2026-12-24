@@ -11,8 +11,8 @@ import { songSheet } from './songs.js';
 const memo = { q: '', only: 0, view: null };
 const pages = new Map();
 let free = 0;
-// Su web pide 5 s entre consultas. Del puente ya se ocupa él; sin puente, se espera aquí.
-const GAP = LACUERDA === SITE ? 5000 : 0;
+// Su web pide 5 s entre consultas. Si la app sale del mismo servidor que el puente, ya se ocupa él; si no, se espera aquí.
+const GAP = LACUERDA.startsWith('https:') ? 5000 : 0;
 
 async function load(path) {
   if (pages.has(path)) return pages.get(path);

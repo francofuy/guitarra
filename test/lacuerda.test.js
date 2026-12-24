@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { SAFE, paths, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../public/js/song.js';
 import { createRelay } from '../relay.js';
+import worker from '../cloudflare/puente.js';
 
 // Páginas inventadas con la misma forma que las de LaCuerda.
 const item = (i, code, title, href = 'javascript:') => `<li id='r00${i}' lcd='${code}'><a href="${href}">${title}</a></li>`;
@@ -113,4 +115,21 @@ test('si LaCuerda pide calma, el puente se la da', async () => {
   assert.equal((await relay('ana/')).status, 503);
   assert.equal((await relay('ana/')).status, 200);
   assert.ok(at[1] - at[0] >= 58);
+});
+
+test('el puente de Cloudflare atiende solo a la app y con las mismas direcciones', async (t) => {
+  assert.ok(readFileSync(new URL('../cloudflare/puente.js', import.meta.url), 'utf8').includes(`const SAFE = ${SAFE};`), 'SAFE distinto del de lacuerda.js');
+  const asked = [];
+  let reply = () => new Response('página');
+  t.mock.method(globalThis, 'fetch', async (url) => { asked.push(url); return reply(); });
+  const app = 'https://francofuy.github.io';
+  const call = (path, origin = app, method = 'GET') => worker.fetch(new Request(`https://puente.example${path}`, { method, headers: origin ? { Origin: origin } : {} }));
+  const r = await call(`/lacuerda/${paths.search("¿Qué será? 'x' & cía")}`);
+  assert.deepEqual([r.status, await r.text(), r.headers.get('access-control-allow-origin')], [200, 'página', app]);
+  assert.equal(new URL(asked[0]).searchParams.get('exp'), "¿Qué será? 'x' & cía");
+  for (const [path, origin, method, status] of [['/lacuerda/ana/', 'https://otra.example', 'GET', 403], ['/lacuerda/ana/', null, 'GET', 403], ['/lacuerda/ana/', app, 'POST', 405], ['/lacuerda/ana/uno.php', app, 'GET', 400], ['/ana/', app, 'GET', 400], ['/lacuerda//otra.example/', app, 'GET', 400]]) assert.equal((await call(path, origin, method)).status, status, `${method} ${path} ${origin}`);
+  assert.equal(asked.length, 1, 'lo rechazado no se pide');
+  for (const [got, status] of [[302, 404], [404, 404], [429, 503], [500, 502]]) { reply = () => new Response(null, { status: got }); assert.equal((await call('/lacuerda/ana/')).status, status); }
+  reply = () => { throw new Error('sin red'); };
+  assert.equal((await call('/lacuerda/ana/')).status, 502);
 });

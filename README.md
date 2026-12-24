@@ -40,11 +40,12 @@ npm test
 
 Usa LaCuerda.net con permiso de su autor. Pide solo la canción que se busca o se abre, espera 5 segundos entre consultas (lo que indica su `robots.txt`), no copia su catálogo y muestra siempre quién hizo la transcripción y el enlace a la página original.
 
-LaCuerda no deja que otra web la lea desde el navegador, así que hace falta una de estas dos cosas:
+LaCuerda no deja que otra web la lea desde el navegador, así que hace falta una de estas tres cosas:
 
 - **El puente de este repositorio** (`relay.js`, dentro de `npm start`). Si ese servidor también sirve la app, no hay que configurar nada. Si la app está en otro sitio, como GitHub Pages, arranca el servidor con `ORIGENES=https://usuario.github.io` y escribe su dirección en `public/js/config.js`: `https://mi-servidor.example/lacuerda/`.
+- **El mismo puente en Cloudflare Workers** (`cloudflare/puente.js`), que tiene plan gratuito. En su panel: Workers & Pages → Create application → GitHub → este repositorio, con el nombre `guitarra` → Save and Deploy; el resto lo dice `wrangler.jsonc`. En `ORIGENES`, dentro del archivo, va la dirección de la app, y en `public/js/config.js`, la del puente: `https://guitarra.cuenta.workers.dev/lacuerda/`.
 - **Que LaCuerda autorice la web** con la cabecera `Access-Control-Allow-Origin`. Entonces no hace falta servidor: en `public/js/config.js` va `https://acordes.lacuerda.net/`.
 
-Sin ninguna de las dos, el buscador abre LaCuerda en otra pestaña para copiar la canción y pegarla.
+Sin ninguna de ellas, el buscador abre LaCuerda en otra pestaña para copiar la canción y pegarla.
 
 Tipografías Archivo e Inter, con licencia SIL Open Font License (`public/fonts/`).
