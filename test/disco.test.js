@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ARM, REST, armTurn, cover, groove, sleeve } from '../public/js/disco.js';
 
 const tip = (deg) => { const a = (deg * Math.PI) / 180; return Math.hypot(ARM.x - ARM.length * Math.sin(a), ARM.y + ARM.length * Math.cos(a)); };
@@ -24,4 +24,18 @@ test('cada artista tiene siempre la misma funda y su nombre se escribe como text
   const first = ['soda_stereo', 'juanes', 'mana', 'shakira', 'luis_miguel', 'jarabe_de_palo'].map((d) => JSON.stringify(cover(d)));
   assert.equal(new Set(first).size, 6);
   assert.match(String(sleeve('<b>Dúo</b>', 'duo', '')), /&#60;b&#62;Dúo/);
+});
+
+test('las clases del tocadiscos no pisan las de otras pantallas', () => {
+  const js = new URL('../public/js/', import.meta.url);
+  const classes = (text) => [...text.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)).filter(Boolean);
+  const css = readFileSync(new URL('../public/css/app.css', import.meta.url), 'utf8');
+  const block = css.slice(css.indexOf('/* Tocadiscos.'), css.indexOf('.quien{'));
+  const shared = new Set(['aro', 'btn', 'cara', 'icon-btn', 'pantalla', 'm', 'on', 'i']);
+  const mine = new Set([...block.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]).filter((c) => !shared.has(c)));
+  assert.ok(mine.has('plato') && mine.has('lp'));
+  for (const f of readdirSync(js, { recursive: true }).map(String).filter((x) => x.endsWith('.js') && !/disco\.js$|search\.js$/.test(x))) {
+    const used = classes(readFileSync(new URL(f, js), 'utf8')).filter((c) => mine.has(c));
+    assert.deepEqual(used, [], f);
+  }
 });

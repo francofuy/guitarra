@@ -118,8 +118,8 @@ export function searchBox(el, { onBusy }) {
     : html`<li><a href="${SITE + s.dir}/${s.file}" target="_blank" rel="noopener"><span class="t"><b>${s.title}</b><span>${s.artist}</span></span><span class="m">Solo tablatura</span></a></li>`);
   /** Surco del disco puesto: se elige aquí y se aprende con el botón del disco. */
   const track = (s, i, on) => (s.versions.length
-    ? html`<li><button class="surco" data-k="${i}" aria-pressed="${on}"><i class="led"></i><b>${s.title}</b><span class="m">${s.versions.length > 1 ? `${s.versions.length} versiones` : ''}</span></button>${versionsOf(s)}</li>`
-    : html`<li><a class="surco" href="${SITE + s.dir}/${s.file}" target="_blank" rel="noopener"><i class="led no"></i><b>${s.title}</b><span class="m">Solo tablatura</span></a></li>`);
+    ? html`<li><button class="surco" data-k="${i}" aria-pressed="${on}"><i class="lp-led"></i><b>${s.title}</b><span class="m">${s.versions.length > 1 ? `${s.versions.length} versiones` : ''}</span></button>${versionsOf(s)}</li>`
+    : html`<li><a class="surco" href="${SITE + s.dir}/${s.file}" target="_blank" rel="noopener"><i class="lp-led sin"></i><b>${s.title}</b><span class="m">Solo tablatura</span></a></li>`);
   const artistsRow = (list, grid = false) => html`<div class="cantantes ${grid ? 'rejilla' : ''}">${list.map((a) => sleeve(a.name, a.dir, html`data-a="${a.dir}"`, a.songs ? count(a.songs, 'canción', 'canciones') : ''))}</div>`;
   const backBtn = (v) => (v.back ? html`<button class="icon-btn" id="b-b" aria-label="Volver a los resultados">${icon('atras')}</button>` : '');
   const sift = (v) => (v.full && v.songs.length > 12 ? html`<button class="icon-btn" id="b-lupa" aria-expanded="false" aria-controls="b-f" aria-label="Filtrar sus canciones">${icon('buscar')}</button>` : '');
@@ -194,7 +194,7 @@ export function searchBox(el, { onBusy }) {
     mount(out, html`${turntable('b-go', 'Aprender')}
       <div class="rotulo">${backBtn(v)}<div><h2 class="nombre"></h2><p id="b-t"></p></div>${v.named ? sift(v) : ''}</div>
       ${v.typed ? html`<button class="enlace" data-only="1">¿Era el nombre de una canción?</button>` : ''}<div id="b-low"></div>
-      <div class="mini pantalla" hidden><i class="disco"></i><p></p><button class="btn">Aprender</button></div>`);
+      <div class="mini pantalla" hidden><i class="lp"></i><p></p><button class="btn">Aprender</button></div>`);
     v.tried = false;
     low(v);
     // Con el disco fuera de la vista, la canción elegida y su botón siguen a mano abajo.
