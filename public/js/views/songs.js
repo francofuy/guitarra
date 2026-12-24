@@ -9,6 +9,7 @@ import { arrange, changesOf, parseSong, suggestCapo, uniqueChords } from '../son
 import { CHANGE_GOAL, CLEAN_GOAL, pairKey, state } from '../store.js';
 import { $, $$, ask, big, cn, html, icon, lens, mount, nn, raw, sheet, toast } from '../ui.js';
 import { practiceSheet } from './chords.js';
+import { credit, searchBox } from './search.js';
 
 const known = (id) => (state.chords[id] || 0) >= CLEAN_GOAL;
 
@@ -44,8 +45,10 @@ export function songList(root) {
       <span class="chips">${u.slice(0, 6).map((c) => html`<i class="${known(c.id) ? 'on' : ''}">${cn(c.chord)}</i>`)}${u.length > 6 ? html`<i>+${u.length - 6}</i>` : ''}</span><span class="m">${ok} de ${u.length} acordes</span></a></li>`;
   };
   mount(root, html`<div class="page"><header class="cab"><h1>Canciones</h1><a class="btn" href="#nueva">${icon('mas')}Pegar</a></header>
-    ${state.songs.length ? html`<ul class="songs pantalla lista">${state.songs.map(row)}</ul>` : html`<a class="empty crema" href="#nueva"><b>Pega aquí tu primera canción</b><span>Copia la letra con acordes de cualquier página y la convierto en diagramas, un plan de práctica y un reproductor que te escucha.</span></a>`}
-    <h2>Para empezar</h2><ul class="songs pantalla lista">${allSongs().filter((s) => s.demo).map(row)}</ul></div>`);
+    <div id="buscador"></div><div id="mias">${state.songs.length ? html`<h2>Tus canciones</h2>` : ''}
+    ${state.songs.length ? html`<ul class="songs pantalla lista">${state.songs.map(row)}</ul>` : html`<a class="empty crema" href="#nueva"><b>O pega una letra con acordes</b><span>Vale la de cualquier página. La convierto en diagramas, un plan de práctica y un reproductor que te escucha.</span></a>`}
+    <h2>Para empezar</h2><ul class="songs pantalla lista">${allSongs().filter((s) => s.demo).map(row)}</ul></div></div>`);
+  searchBox($('#buscador', root), { onBusy: (on) => { $('#mias', root).hidden = on; } });
   return () => {};
 }
 
@@ -142,7 +145,7 @@ export function songView(root, id) {
         ${step((best.tempo || 0) >= 80, 'Tócala a tempo', html`<p>Empieza al 60 % de velocidad y sube. ${best.tempo ? `Tu mejor resultado a velocidad completa: ${best.tempo} %.` : 'El paso se completa con un 80 % de acordes a velocidad completa.'}</p>`)}
       </ol>
       <h2>Letra y acordes</h2><p class="hint">Toca un acorde para ver su postura y cuánto dura.</p>
-      <div class="sheet-music crema">${songSheet(lines)}</div>
+      <div class="sheet-music crema">${songSheet(lines)}</div>${s.source ? credit(s.source) : ''}
       ${s.demo ? '' : html`<div class="row"><a class="btn quiet" href="#editar-${id}">${icon('editar')}Editar</a><button class="btn danger" id="del">${icon('borrar')}Borrar</button></div>`}</div>`);
 
     root.view = { s, events, u, moves, capo };

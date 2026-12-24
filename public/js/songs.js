@@ -20,13 +20,15 @@ export function patchSong(id, patch) {
   save();
 }
 
-export function addSong({ title, artist, text, beats }) {
+export function addSong({ title, artist, text, beats, source }) {
   const parsed = parseSong(text);
   const song = {
     id: `s${Date.now().toString(36)}`,
     title: title || parsed.title || 'Sin título',
     artist: artist || parsed.artist || '',
     text, beats, per: beats, bpm: parsed.bpm || 80, pattern: defaultPattern(beats),
+    // De dónde salió: { url, by }, para dar crédito a quien la transcribió.
+    ...(source ? { source } : {}),
   };
   state.songs.unshift(song);
   save();
