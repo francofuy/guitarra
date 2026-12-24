@@ -126,6 +126,17 @@ test('distingue el acorde bien tocado del que tiene un dedo levantado o es otro'
   assert.equal(r.strings[3].state, 'aire');
 });
 
+test('acepta también los acordes con notas pegadas o notas que se omiten', () => {
+  // Emaj7 y Em7b5 tienen notas a un traste, y en F13 no cabe la novena.
+  for (const n of ['Emaj7', 'Em7b5', 'F13', 'Em13', 'Gmaj11', 'C7#9', 'Cmaj7#11', 'C9sus4', 'Fm6/9']) {
+    const c = parseChord(n);
+    const v = mainVoicing(c);
+    const hear = (midis) => { const x = track(1.2); strum(x, 0.5, midis); return listen(x).find((e) => e.type === 'chord').act; };
+    assert.ok(verifyVoicing(hear(v.midi), v, c).ok, `${n} bien tocado`);
+    assert.equal(verifyVoicing(hear(mainVoicing(parseChord('Bb')).midi), v, c).ok, false, `${n} con Sib`);
+  }
+});
+
 test('el afinador no se apaga aunque la cuerda suene muchos segundos', () => {
   const sr = 48000;
   const x = new Float32Array(sr * 12);

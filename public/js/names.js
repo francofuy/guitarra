@@ -1,18 +1,23 @@
 // De la postura al nombre, del nombre a su explicación, y corrección de posturas. Sin dependencias del navegador.
 import { assignFingers, essentials, voicings } from './chords.js';
-import { QUALITIES, TUNING, chordPcs, mod12, noteName } from './music.js';
+import { QUALITIES, TUNING, bassName, chordPcs, mod12, noteName, quality } from './music.js';
 
 // De lo más habitual a lo más raro: decide qué nombre se propone primero.
-const COMMON = ['', 'm', '5', '7', 'm7', 'maj7', 'sus4', 'sus2', 'add9', '6', 'dim', 'm6', 'dim7', 'm7b5', 'aug', 'madd9', '7sus4', '9', 'm9', 'maj9', '6/9', 'mMaj7', '7#5', '7b5', '7b9', '7#9', '11', 'm11', '13'];
+const COMMON = ['', 'm', '5', '7', 'm7', 'maj7', 'sus4', 'sus2', 'add9', '6', 'dim', 'm6', 'dim7', 'm7b5', 'aug', 'madd9', '7sus4', '9', 'm9', 'maj9', '6/9', 'mMaj7', '7#5', '7b5', '7b9', '7#9', '11', 'm11', '13',
+  'm6/9', 'add11', 'madd11', '9sus4', '13sus4', 'sus2sus4', 'maj13', 'm13', 'maj7#11', '7#11', '7b13', 'mMaj9', 'maj7#5', 'maj7b5', 'm7#5', '(b5)', 'mMaj7b5', '7sus2', 'maj7sus4', '7b9sus4', 'm9b5', '9b5', '9#5', '9#11', '13b9', '13#11', '13#9',
+  'maj9#11', 'maj11', '7b5b9', '7b5#9', '7#5b9', '7#5#9', '7alt', 'mb6', 'add#11', 'mMaj11', 'mMaj13'];
+// Entre los raros el orden importa menos que entre los corrientes.
+const rarity = (rank) => (rank < 29 ? rank : 29 + (rank - 29) / 3);
 
 const INTERVALS = ['unísono', 'segunda menor', 'segunda mayor', 'tercera menor', 'tercera mayor', 'cuarta', 'tritono', 'quinta', 'sexta menor', 'sexta mayor', 'séptima menor', 'séptima mayor'];
 
 /** Papel de cada nota dentro del acorde, según su distancia a la raíz. */
-const ROLES = { 0: 'raíz', 2: 'segunda', 3: 'tercera menor', 4: 'tercera mayor', 5: 'cuarta', 6: 'quinta disminuida', 7: 'quinta', 8: 'quinta aumentada', 9: 'sexta', 10: 'séptima', 11: 'séptima mayor', 13: 'novena bemol', 14: 'novena', 15: 'novena aumentada', 17: 'oncena', 21: 'trecena' };
+const ROLES = { 0: 'raíz', 2: 'segunda', 3: 'tercera menor', 4: 'tercera mayor', 5: 'cuarta', 6: 'quinta disminuida', 7: 'quinta', 8: 'quinta aumentada', 9: 'sexta', 10: 'séptima', 11: 'séptima mayor', 13: 'novena bemol', 14: 'novena', 15: 'novena aumentada', 17: 'oncena', 18: 'oncena aumentada', 20: 'trecena bemol', 21: 'trecena' };
 
 export function roles(chord) {
-  const { iv } = QUALITIES[chord.suffix];
-  const list = iv.map((i) => ({ pc: mod12(chord.root + i), role: chord.suffix === 'dim7' && i === 9 ? 'séptima disminuida' : ROLES[i] }));
+  const { iv } = quality(chord.suffix);
+  const role = (i) => (i === 9 && /^dim7/.test(chord.suffix) ? 'séptima disminuida' : i === 20 && /^m(?:Maj)?b6/.test(chord.suffix) ? 'sexta bemol' : ROLES[i]);
+  const list = iv.map((i) => ({ pc: mod12(chord.root + i), role: role(i) }));
   if (chord.bass != null && !list.some((n) => n.pc === chord.bass)) list.unshift({ pc: chord.bass, role: 'bajo añadido' });
   return list;
 }
@@ -47,23 +52,23 @@ export function identify(frets) {
   const results = [];
   let near = null;
   COMMON.forEach((suffix, rank) => {
-    const { iv } = QUALITIES[suffix];
+    const { iv, opt } = QUALITIES[suffix];
     for (let root = 0; root < 12; root += 1) {
       const pcs = new Set(iv.map((i) => mod12(root + i)));
       const missing = [...pcs].filter((pc) => !notes.includes(pc));
       const extra = notes.filter((pc) => !pcs.has(pc));
-      const optional = (pc) => (pc === mod12(root + 7) && suffix !== '5') || (suffix === '11' && pc === mod12(root + 14));
+      const optional = (pc) => (pc === mod12(root + 7) && suffix !== '5') || opt.some((i) => pc === mod12(root + i));
       const foreignBass = extra.length === 1 && extra[0] === bass && lowOnly && notes.length > 3;
       if ((!extra.length || foreignBass) && missing.every(optional)) {
         const seventh = iv.includes(10) || iv.includes(11);
         // Una tríada invertida se nombra C/E; una séptima invertida suele tener un nombre mejor.
-        let score = rank * 0.3;
+        let score = rarity(rank) * 0.3;
         if (foreignBass) score += 5.5; else if (root !== bass) score += rank < 2 ? 3 : 7;
         // Sin quinta una séptima sigue siendo ella misma; una tríada o una sexta, casi nunca.
         score += missing.length * (seventh && root === bass ? 1 : 4);
         results.push({ chord: { root, suffix, bass: root === bass ? null : bass, flat: false, latin: false }, missing, score });
       }
-      const cost = extra.length * 1.2 + missing.filter((pc) => !optional(pc)).length + (root === bass ? 0 : 0.7) + rank * 0.03;
+      const cost = extra.length * 1.2 + missing.filter((pc) => !optional(pc)).length + (root === bass ? 0 : 0.7) + rarity(rank) * 0.03;
       if (!near || cost < near.cost) near = { cost, chord: { root, suffix, bass: null, flat: false, latin: false }, extra, missing: missing.filter((pc) => !optional(pc)) };
     }
   });
@@ -135,6 +140,45 @@ export const MEANING = {
   11: ['oncena', 'Una séptima a la que se le suman la novena y la oncena. Suele tocarse sin tercera.', 'Amplio y suspendido.'],
   m11: ['menor oncena', 'Un menor séptima con la oncena añadida.', 'Amplio y suave.'],
   13: ['trecena', 'Una séptima con la trecena, que es la sexta una octava más arriba.', 'Suena a blues y jazz.'],
+
+  sus2sus4: ['suspendido 2 y 4', 'La segunda y la cuarta ocupan juntas el sitio de la tercera.', 'Muy abierto.'],
+  '7sus2': ['séptima suspendida 2', 'Una séptima con la segunda en lugar de la tercera.', 'Flota más que una séptima normal.'],
+  'maj7sus4': ['mayor séptima suspendida', 'Un mayor séptima con la cuarta en lugar de la tercera.', 'Dulce y sin resolver.'],
+  '9sus4': ['novena suspendida', 'Una novena con la cuarta en lugar de la tercera. Tiene las mismas notas que 11.', 'Amplio, de soul y pop.'],
+  '13sus4': ['trecena suspendida', 'Una trecena con la cuarta en lugar de la tercera.', 'Lleno, de soul y jazz.'],
+  '7b9sus4': ['séptima suspendida con novena bemol', 'Una séptima suspendida con la novena un traste más baja.', 'Oscuro, de aire flamenco.'],
+  add11: ['oncena añadida', 'Al acorde mayor se le suma la oncena, que es la cuarta. A diferencia de sus4, conserva la tercera.', 'Suena mayor, con un roce suave.'],
+  madd11: ['menor con oncena', 'Al acorde menor se le suma la oncena, sin séptima.', 'Suena menor y abierto.'],
+  'add#11': ['oncena aumentada añadida', 'Al acorde mayor se le suma la oncena un traste más alta.', 'Suena mayor y soñador.'],
+  mb6: ['menor con sexta bemol', 'Al acorde menor se le suma la sexta un traste más baja.', 'Dramático, de banda sonora.'],
+  'm6/9': ['menor con sexta y novena', 'Un menor sexta con la novena. Aquí la barra no indica un bajo.', 'Final menor de jazz.'],
+  m9b5: ['semidisminuido con novena', 'Un semidisminuido con la novena añadida.', 'Tenso, pero más suave.'],
+  mMaj7b5: ['disminuido con séptima mayor', 'Un disminuido con la séptima mayor.', 'Muy tenso, de suspense.'],
+  '(b5)': ['mayor con quinta disminuida', 'Un acorde mayor con la quinta un traste más baja. El paréntesis evita leer el bemol como parte de la raíz.', 'Suena raro e inestable.'],
+  'maj7#5': ['mayor séptima con quinta aumentada', 'Un mayor séptima con la quinta un traste más alta.', 'Brillante y extraño.'],
+  'm7#5': ['menor séptima con quinta aumentada', 'Un menor séptima con la quinta un traste más alta.', 'Ambiguo, sirve de paso.'],
+  maj11: ['mayor oncena', 'Un mayor séptima con novena y oncena.', 'Muy lleno; suele tocarse sin alguna nota.'],
+  m13: ['menor trecena', 'Un menor séptima con la trecena añadida.', 'Menor con brillo, de soul y jazz.'],
+  maj13: ['mayor trecena', 'Un mayor séptima con la trecena añadida.', 'Lujoso y tranquilo.'],
+  mMaj9: ['menor con séptima mayor y novena', 'Un menor con séptima mayor al que se le suma la novena.', 'Misterioso y elegante.'],
+  mMaj11: ['menor con séptima mayor y oncena', 'Un menor con séptima mayor al que se le suman la novena y la oncena.', 'Misterioso y muy lleno.'],
+  mMaj13: ['menor con séptima mayor y trecena', 'Un menor con séptima mayor al que se le suman la novena y la trecena.', 'Misterioso, de jazz.'],
+  '7#11': ['séptima con oncena aumentada', 'Una séptima con la oncena un traste más alta.', 'Tenso y brillante a la vez.'],
+  '7b13': ['séptima con trecena bemol', 'Una séptima con la trecena un traste más baja.', 'Pide resolver, sobre todo en un acorde menor.'],
+  '7alt': ['séptima alterada', 'Una séptima con la quinta y la novena movidas un traste. Hay varias maneras de tocarlo; aquí suben las dos, como en 7#5#9.', 'La máxima tensión del jazz.'],
+  '7b5b9': ['séptima con quinta y novena bemoles', 'Una séptima con la quinta y la novena un traste más bajas.', 'Tensión muy fuerte.'],
+  '7b5#9': ['séptima con quinta bemol y novena aumentada', 'La quinta baja un traste y la novena sube otro.', 'Tensión muy fuerte.'],
+  '7#5b9': ['séptima con quinta aumentada y novena bemol', 'La quinta sube un traste y la novena baja otro.', 'Tensión muy fuerte.'],
+  '7#5#9': ['séptima con quinta y novena aumentadas', 'Una séptima con la quinta y la novena un traste más altas.', 'Tensión muy fuerte.'],
+  '9b5': ['novena con quinta disminuida', 'Una novena con la quinta un traste más baja.', 'Tensión de jazz.'],
+  '9#5': ['novena con quinta aumentada', 'Una novena con la quinta un traste más alta.', 'Tensión de jazz.'],
+  '9#11': ['novena con oncena aumentada', 'Una novena con la oncena un traste más alta.', 'Brillante y tenso.'],
+  '13b9': ['trecena con novena bemol', 'Una trecena con la novena un traste más baja.', 'Tensión rica, de jazz.'],
+  '13#9': ['trecena con novena aumentada', 'Una trecena con la novena un traste más alta.', 'Tensión de funk y jazz.'],
+  '13#11': ['trecena con oncena aumentada', 'Una trecena con la oncena un traste más alta.', 'Muy lleno y brillante.'],
+  'maj7b5': ['mayor séptima con quinta disminuida', 'Un mayor séptima con la quinta un traste más baja.', 'Soñador y raro.'],
+  'maj7#11': ['mayor séptima con oncena aumentada', 'Un mayor séptima con la oncena un traste más alta.', 'Luminoso, como de película.'],
+  'maj9#11': ['mayor novena con oncena aumentada', 'Un mayor novena con la oncena un traste más alta.', 'Luminoso y muy abierto.'],
 };
 
 /** Descompone un nombre en sus partes: letra, alteración, tipo y bajo. */
@@ -145,8 +189,12 @@ export function explain(chord, latin = false) {
   const plain = es.replace(/[#b]$/, '');
   const parts = [{ sign: letter, name: 'La raíz', text: `${plain}. Es la nota principal y da nombre al acorde.` }];
   if (letter !== root) parts.push(root.endsWith('#') ? { sign: '#', name: 'Sostenido', text: `Sube la nota un traste: ${plain} sostenido.` } : { sign: 'b', name: 'Bemol', text: `Baja la nota un traste: ${plain} bemol.` });
-  const [name, text, feel] = MEANING[chord.suffix];
-  parts.push({ sign: chord.suffix, name: name[0].toUpperCase() + name.slice(1), text: `${text} ${feel}` });
-  if (chord.bass != null) parts.push({ sign: `/${noteName(chord.bass, { latin })}`, name: 'Otro bajo', text: `La nota más grave es ${noteName(chord.bass, { latin: true })} en lugar de ${es}.` });
+  // Un tipo que no está en la lista se explica como el más parecido de la lista y lo que se le suma.
+  const { base = chord.suffix, mods = [] } = quality(chord.suffix);
+  const [name, text, feel] = MEANING[base];
+  const upper = (t) => t[0].toUpperCase() + t.slice(1);
+  if (base || !mods.length) parts.push({ sign: base, name: upper(name), text: mods.length ? text : `${text} ${feel}` });
+  mods.forEach((m) => parts.push({ sign: m.sign, name: upper(m.name), text: m.text }));
+  if (chord.bass != null) parts.push({ sign: `/${bassName(chord, latin)}`, name: 'Otro bajo', text: `La nota más grave es ${bassName(chord, true)} en lugar de ${es}.` });
   return parts;
 }

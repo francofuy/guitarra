@@ -382,15 +382,17 @@ export function verifyVoicing(act, voicing, chord) {
   // Armónicos fuertes de las otras cuerdas: ahí puede haber energía sin que nadie haya fallado.
   const overtones = new Set([...shared].flatMap((m) => [12, 19, 24, 28, 31].map((d) => m + d)));
 
+  // La caja resuena cerca de la 5.ª cuerda al aire aunque nadie la toque: ahí hace falta más energía para dar un fallo.
+  const BOX = TUNING[1];
   const strings = voicing.midi.map((m, s) => {
     const open = TUNING[s];
     if (m === null) {
-      const stray = !shared.has(open) && !inside.has(mod12(open)) && level(open) > 0.2;
+      const stray = !shared.has(open) && !inside.has(mod12(open)) && level(open) > (open === BOX ? 0.5 : 0.2);
       return { state: stray ? 'sobra' : 'nada' };
     }
     if (voicing.frets[s] > 0) {
       const lifted = !shared.has(open) && !inside.has(mod12(open)) && level(open) > 0.14;
-      if (lifted && level(open) > level(m) * 0.5) return { state: 'aire' };
+      if (lifted && level(open) > level(m) * (open === BOX ? 1.5 : overtones.has(open) ? 1.2 : 0.5)) return { state: 'aire' };
       for (const shift of [1, -1]) {
         const near = m + shift;
         if (near !== open && !shared.has(near) && !overtones.has(near) && !inside.has(mod12(near)) && level(near) > 0.2 && level(near) > level(m)) return { state: 'traste', shift };
@@ -404,7 +406,9 @@ export function verifyVoicing(act, voicing, chord) {
   // Una nota falta si ninguna cuerda la da y tampoco aparece en otra octava.
   const sounded = new Set(voicing.midi.filter((m, s) => strings[s].state === 'ok').map(mod12));
   const tones = new Set(voicing.midi.filter((m) => m !== null).map(mod12));
-  const missing = [...tones].filter((pc) => !sounded.has(pc) && chroma[pc] < 0.5 && !(pcs.length > 3 && pc === fifth));
+  // Con cuatro notas o más se pide menos a cada una, y menos aún si tiene otra pegada, porque el análisis casi no las separa.
+  const enough = (pc) => (pcs.length < 4 ? 0.5 : pcs.some((x) => mod12(x - pc) === 1 || mod12(pc - x) === 1) ? 0.15 : 0.3);
+  const missing = [...tones].filter((pc) => !sounded.has(pc) && chroma[pc] < enough(pc) && !(pcs.length > 3 && pc === fifth));
 
   // Solo cuentan como sobrantes notas que esa mano podría dar por error; el resto son ecos del análisis.
   const reachable = new Set(TUNING);
@@ -416,5 +420,7 @@ export function verifyVoicing(act, voicing, chord) {
     for (let i = 0; i < act.length; i += 1) if (mod12(LOW_NOTE + i) === pc && (at < 0 || act[i] > act[at])) at = i;
     return reachable.has(LOW_NOTE + at);
   });
-  return { ...base, missing, extra, ok: !wrong && !missing.length && !extra.length && base.gap > -5, strings };
+  // Se compara con lo que suena en esta postura: un C13 tocado sin novena sigue siendo un C13.
+  const gap = Math.max(base.gap, scorePcs(chroma, [...tones]) - base.heard.score);
+  return { ...base, gap, missing, extra, ok: !wrong && !missing.length && !extra.length && gap > -5, strings };
 }

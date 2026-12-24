@@ -47,7 +47,10 @@ export function chordDiagram(chord, v, { states = null, small = false, bare = fa
     if (!small && v.fingers[s]) p.push(`<text class="finger" x="${X(s)}" y="${y + 4.6}">${v.fingers[s]}</text>`);
   });
   if (!small && !bare) {
-    v.midi.forEach((m, s) => { if (m !== null) p.push(`<text class="note" x="${X(s)}" y="${bottom + 16}">${nnIn(chord, mod12(m))}</text>`); });
+    // «Fa# La# Mi# Sol#» no caben a tamaño normal: se encogen todas a la vez.
+    const names = v.midi.map((m) => (m === null ? '' : nnIn(chord, mod12(m))));
+    const tight = names.some((n, s) => n.length + (names[s + 1]?.length || 0) > 5);
+    names.forEach((n, s) => { if (n) p.push(`<text class="note${tight ? ' prieta' : ''}" x="${X(s)}" y="${bottom + 16}">${n}</text>`); });
   }
   return raw(`<svg class="chord-svg${small ? ' small' : ''}" viewBox="0 0 ${W} ${small || bare ? bottom + 4 : bottom + 22}" role="img" aria-label="${describe(chord, v)}">${p.join('')}</svg>`);
 }

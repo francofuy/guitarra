@@ -15,8 +15,9 @@ test('nombra las posturas que todo el mundo conoce', () => {
   for (const [t, name] of Object.entries(want)) assert.equal(top(t), name, t);
 });
 
+const PLAIN = ['', 'm', '5', '7', 'm7', 'maj7', 'sus4', 'sus2', 'add9', '6', 'dim', 'm6', 'dim7', 'm7b5', 'aug', 'madd9', '7sus4', '9', 'm9', 'maj9', '6/9', 'mMaj7', '7#5', '7b5', '7b9', '7#9', '11', 'm11', '13'];
 test('reconoce todas las posturas de la biblioteca', () => {
-  let first = 0; let total = 0;
+  let first = 0; let total = 0; let plain = 0; let plainFirst = 0;
   for (const suffix of Object.keys(QUALITIES)) {
     for (let root = 0; root < 12; root += 1) {
       const c = { root, suffix, bass: null };
@@ -25,12 +26,14 @@ test('reconoce todas las posturas de la biblioteca', () => {
         const at = results.findIndex((r) => chordId(r.chord) === chordId(c));
         assert.ok(at >= 0, `${chordName(c)} ${fretText(v.frets)} → ${results.map((r) => chordName(r.chord)).join(', ')}`);
         total += 1; if (at === 0) first += 1;
-        // Estos cuatro comparten notas con acordes más corrientes (C6 sin quinta es Am/C); el resto no admite duda.
-        else assert.ok(['6', '6/9', '11', 'm11'].includes(suffix), `${chordName(c)} ${fretText(v.frets)} se llama antes ${chordName(results[0].chord)}`);
+        // Los corrientes no admiten duda, salvo los que comparten notas con otro (C6 sin quinta es Am/C).
+        else if (PLAIN.includes(suffix)) assert.ok(['6', '6/9', '11', 'm11'].includes(suffix), `${chordName(c)} ${fretText(v.frets)} se llama antes ${chordName(results[0].chord)}`);
+        if (PLAIN.includes(suffix)) { plain += 1; if (at === 0) plainFirst += 1; }
       }
     }
   }
-  assert.ok(first / total > 0.92, `primero en ${first} de ${total}`);
+  assert.ok(plainFirst / plain > 0.92, `primero en ${plainFirst} de ${plain}`);
+  assert.ok(first / total > 0.7, `primero en ${first} de ${total}`);
 });
 
 test('lo que propone suena de verdad en la postura', () => {
@@ -91,8 +94,11 @@ test('explica cada parte del nombre', () => {
   assert.deepEqual(explain(parseChord('Bb')).map((p) => p.sign), ['B', 'b', '']);
   assert.match(explain(parseChord('F#m'))[1].text, /Fa sostenido/);
   assert.deepEqual(explain(parseChord('Solm'), true).map((p) => p.sign), ['Sol', 'm']);
-  for (const suffix of Object.keys(QUALITIES)) {
+  assert.deepEqual(explain(parseChord('C7b9#11')).map((p) => p.sign), ['C', '7', 'b9', '#11']);
+  assert.deepEqual(explain(parseChord('C7no3/E')).map((p) => p.sign), ['C', '7', 'no3', '/E']);
+  for (const suffix of [...Object.keys(QUALITIES), '7b9#11', 'm11b5', 'sus4add9', '7no3', '13b9b13']) {
     const c = { root: 0, suffix, bass: null };
+    assert.ok(explain(c).every((p) => p.name && p.text), suffix);
     assert.ok(roles(c).every((r) => r.role), suffix);
     assert.deepEqual(new Set(roles(c).map((r) => mod12(r.pc))), new Set(chordPcs(c)));
   }

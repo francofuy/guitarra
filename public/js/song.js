@@ -1,5 +1,5 @@
 // Convierte un texto pegado de cualquier cancionero en algo que se puede practicar.
-import { QUALITIES, chordId, chordPcs, mod12, parseChord, simplify, transpose } from './music.js';
+import { chordId, chordPcs, mod12, parseChord, quality, simplify, transpose } from './music.js';
 import { difficulty, mainVoicing } from './chords.js';
 
 const NEUTRAL = /^(\||\|\||-+|–|—|\/+|%|\.+|,|x\d+|\(?x\s?\d+\)?|\d+x|\(\d+\)|n\.?c\.?|\*+|~+|:\|+|\|+:)$/i;
@@ -131,10 +131,10 @@ export function parseSong(raw) {
       if (lyric) i += 1;
       continue;
     }
-    const boxed = [...line.matchAll(/\[([^\]\s]{1,12})\]/g)].filter((m) => parseChord(m[1]));
-    if (boxed.length) { push({ kind: 'line', parts: inline(line, /\[([^\]\s]{1,12})\]/g) }); continue; }
-    const round = [...line.matchAll(/\(([^)\s]{1,12})\)/g)].filter((m) => parseChord(m[1]));
-    if (round.length) { push({ kind: 'line', parts: inline(line, /\(([^)\s]{1,12})\)/g) }); continue; }
+    const boxed = [...line.matchAll(/\[([^\]\s]{1,24})\]/g)].filter((m) => parseChord(m[1]));
+    if (boxed.length) { push({ kind: 'line', parts: inline(line, /\[([^\]\s]{1,24})\]/g) }); continue; }
+    const round = [...line.matchAll(/\(([A-Z][^)\s]{0,23}(?:\([^)\s]+\))?)\)/g)].filter((m) => parseChord(m[1]));
+    if (round.length) { push({ kind: 'line', parts: inline(line, /\(([A-Z][^)\s]{0,23}(?:\([^)\s]+\))?)\)/g) }); continue; }
     push({ kind: 'line', parts: [{ chord: null, text: line }] });
   }
   while (song.lines.at(-1)?.kind === 'blank') song.lines.pop();
@@ -177,7 +177,7 @@ const FLAT_MAJOR = new Set([5, 10, 3, 8, 1]);
 
 export function guessKey(chords) {
   if (!chords.length) return null;
-  const third = (c) => (QUALITIES[c.suffix].iv.includes(3) ? 'm' : 'M');
+  const third = (c) => (quality(c.suffix).iv.includes(3) ? 'm' : 'M');
   let best = null;
   for (let tonic = 0; tonic < 12; tonic += 1) {
     let score = 0;

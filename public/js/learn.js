@@ -207,7 +207,7 @@ export function identifier(el, { onPractice }) {
     const name = c ? cn(c) : '?';
     $('.nota', el).outerHTML = String(big(name));
     if (best) {
-      const gone = best.missing.length ? ` Le falta ${list(best.missing.map((x) => nnIn(c, x)))}, pero se entiende.` : '';
+      const gone = best.missing.length ? ` Le ${best.missing.length > 1 ? 'faltan' : 'falta'} ${list(best.missing.map((x) => nnIn(c, x)))}, pero se entiende.` : '';
       say(el, `${upper(cnLong(c))}. ${list(r.notes.map((x) => nnIn(c, x)))}.${gone}${v ? '' : ' No cabe en una mano: harían falta más de cuatro dedos.'}`, 'hit');
     } else if (!r.notes.length) say(el, 'No suena ninguna cuerda. Deja alguna sin ×.');
     else if (r.notes.length === 1) say(el, `Solo suena ${nn(r.notes[0])}. Un acorde lleva al menos dos notas distintas.`);
@@ -277,7 +277,7 @@ export function diagramParts(el) {
 }
 
 export function decoder(el, { value = 'F#m7' } = {}) {
-  mount(el, html`<div class="crema descifra"><label for="de-q">Escribe un acorde</label><input id="de-q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" value="${value}"><div class="chips">${['Am', 'Bb', 'G7', 'Cmaj7', 'Dsus4', 'D/F#'].map((n) => html`<button data-x="${n}">${cn(parseChord(n))}</button>`)}</div><div id="de-o" aria-live="polite"></div></div>`);
+  mount(el, html`<div class="crema descifra"><label for="de-q">Escribe un acorde</label><input id="de-q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" value="${value}"><div class="chips">${['Am', 'Bb', 'G7', 'Cmaj7', 'Dsus4', 'D/F#'].map((n) => html`<button data-x="${n}">${cn(parseChord(n))}</button>`)}</div><div id="de-o" aria-live="polite"></div></div>`);
   let chord = null;
   const read = () => {
     const t = $('#de-q', el).value.trim();
@@ -296,6 +296,7 @@ export function decoder(el, { value = 'F#m7' } = {}) {
 
 /** Lista de signos con su significado y un botón para oírlos en Do. */
 export function signList(el, suffixes) {
-  mount(el, html`<ul class="crema signos">${suffixes.map((s) => { const c = { root: 0, suffix: s, bass: null, flat: false }; return html`<li><button data-s="${s}" aria-label="Oír ${cnLong(c)}"><b class="simbolo">${cn(c)}</b>${icon('sonar')}</button><p><b>${upper(MEANING[s][0])}.</b> ${MEANING[s][1]} <em>${MEANING[s][2]}</em></p></li>`; })}</ul>`);
+  // Con nombres largos la explicación va debajo del signo, no al lado.
+  mount(el, html`<ul class="crema signos${suffixes.some((s) => cn({ root: 0, suffix: s, bass: null }).length > 6) ? ' debajo' : ''}">${suffixes.map((s) => { const c = { root: 0, suffix: s, bass: null, flat: false }; return html`<li><button data-s="${s}" aria-label="Oír ${cnLong(c)}"><b class="simbolo">${cn(c)}</b>${icon('sonar')}</button><p><b>${upper(MEANING[s][0])}.</b> ${MEANING[s][1]} <em>${MEANING[s][2]}</em></p></li>`; })}</ul>`);
   on(el, 'click', '[data-s]', (b) => playVoicing(mainVoicing({ root: 0, suffix: b.dataset.s, bass: null }).midi, { arpeggio: true }));
 }

@@ -1,6 +1,6 @@
 // Posiciones de acordes: las abiertas habituales están escritas a mano y el resto
 // se calcula buscando digitaciones que una mano pueda hacer.
-import { QUALITIES, TUNING, chordId, chordPcs, mod12, parseChord } from './music.js';
+import { TUNING, chordId, chordPcs, mod12, parseChord, quality } from './music.js';
 
 const X = -1;
 
@@ -81,19 +81,39 @@ export function makeVoicing(frets) {
 
 /** Notas sin las que el acorde deja de ser ese acorde (la quinta de una séptima se puede omitir). */
 export function essentials(chord) {
-  const { iv } = QUALITIES[chord.suffix];
-  const must = iv.length <= 3 ? iv : iv.filter((i) => i !== 7);
-  const set = new Set(must.map((i) => mod12(chord.root + i)));
-  if (chord.suffix === '11') set.delete(mod12(chord.root + 14));
+  const { iv, opt } = quality(chord.suffix);
+  const set = new Set(iv.filter((i) => !opt.includes(i)).map((i) => mod12(chord.root + i)));
   if (chord.bass != null) set.add(chord.bass);
   return set;
 }
 
-function generate(chord) {
-  const pcs = new Set(chordPcs(chord));
+/**
+ * Lo que hay que conservar cuando un acorde tiene más notas de las que caben en la mano, de más a menos:
+ * si el bajo es otro sobra la raíz, luego la novena, y al final quedan bajo, tercera, séptima y la tensión más alta.
+ */
+function reductions(chord) {
+  const { iv } = quality(chord.suffix);
+  const pc = (i) => mod12(chord.root + i);
+  const out = [];
   const need = essentials(chord);
+  const less = (...gone) => { gone.forEach((i) => { if (pc(i) !== chord.bass) need.delete(pc(i)); }); out.push(new Set(need)); };
+  if (chord.bass != null) less(0);
+  less(14);
+  const third = iv.find((i) => i === 3 || i === 4) ?? iv[1];
+  const seventh = iv.find((i) => i === 10 || i === 11 || i === 9);
+  const core = [chord.bass ?? chord.root, pc(third), pc(iv.at(-1))];
+  if (seventh !== undefined) core.push(pc(seventh));
+  out.push(new Set(core), new Set(core.slice(0, 3)), new Set(core.slice(0, 2)));
+  return out;
+}
+
+const bits = (set) => [...set].reduce((n, pc) => n | (1 << pc), 0);
+const count = (n) => { let c = 0; for (let x = n; x; x &= x - 1) c += 1; return c; };
+
+function generate(chord, need = essentials(chord), minStrings = quality(chord.suffix).iv.length <= 3 ? 3 : 4) {
+  const pcs = new Set(chordPcs(chord));
+  const must = bits(need);
   const bassPc = chord.bass ?? chord.root;
-  const minStrings = QUALITIES[chord.suffix].iv.length <= 3 ? 3 : 4;
   const fifth = mod12(chord.root + 7);
   const seen = new Map();
 
@@ -104,14 +124,11 @@ function generate(chord) {
       for (let f = pos; f < pos + 4; f += 1) if (pcs.has(mod12(open + f))) o.push(f);
       return o;
     });
-    const walk = (s, frets, sounding, innerMutes, muted) => {
-      if (innerMutes > 1) return;
+    const walk = (s, frets, sounding, innerMutes, muted, got) => {
+      if (innerMutes > 1 || count(must & ~got) > 6 - s || sounding.length + 6 - s < minStrings) return;
       if (s === 6) {
-        if (sounding.length < minStrings) return;
         const key = frets.join();
         if (seen.has(key)) return;
-        const got = new Set(sounding.map((m) => mod12(m)));
-        for (const pc of need) if (!got.has(pc)) return;
         const v = makeVoicing(frets);
         if (!v) return;
         const pressed = frets.filter((f) => f > 0);
@@ -127,21 +144,21 @@ function generate(chord) {
         score += (6 - sounding.length) ** 1.6 * 0.5 + (max - min) * 0.6;
         // Mezclar cuerdas al aire con trastes altos o muy abiertos suena bien pero cuesta mucho.
         if (hasOpen) score += Math.max(0, max - 3) * 1.5 + (max - min >= 3 ? 1.5 : 0);
-        if (pcs.has(fifth) && !got.has(fifth)) score += 0.8;
+        if (pcs.has(fifth) && !(got & (1 << fifth))) score += 0.8;
         seen.set(key, { ...v, score });
         return;
       }
       for (const f of options[s]) {
         if (f === X) {
-          walk(s + 1, [...frets, X], sounding, innerMutes, sounding.length ? muted + 1 : 0);
+          walk(s + 1, [...frets, X], sounding, innerMutes, sounding.length ? muted + 1 : 0, got);
         } else {
           const midi = TUNING[s] + f;
           if (!sounding.length && mod12(midi) !== bassPc) continue;
-          walk(s + 1, [...frets, f], [...sounding, midi], innerMutes + muted, 0);
+          walk(s + 1, [...frets, f], [...sounding, midi], innerMutes + muted, 0, got | (1 << mod12(midi)));
         }
       }
     };
-    walk(0, [], [], 0, 0);
+    walk(0, [], [], 0, 0, 0);
   }
   return [...seen.values()].sort((a, b) => a.score - b.score);
 }
@@ -160,7 +177,7 @@ export function voicings(chord, limit = 6) {
   const id = chordId(chord);
   if (!cache.has(id)) {
     const list = (OPEN_BY_ID[id] || []).map(makeVoicing);
-    const power = chord.suffix === '5';
+    const power = chord.suffix === '5' && chord.bass == null;
     const f6 = mod12(chord.root - 4); // traste de la raíz en la cuerda 6
     const f5 = mod12(chord.root - 9); // y en la cuerda 5
     if (chord.bass == null) {
@@ -178,10 +195,11 @@ export function voicings(chord, limit = 6) {
       const five = [X, f5, f5 + 2, f5 + 2, X, X];
       (f6 <= f5 ? [six, five] : [five, six]).forEach((f) => list.push(makeVoicing(f)));
     }
-    for (const v of power ? [] : generate(chord)) {
-      if (list.length >= 8) break;
-      if (!list.some((o) => tooSimilar(o, v))) list.push(v);
-    }
+    const add = (found) => { for (const v of found) { if (list.length >= 8) break; if (!list.some((o) => tooSimilar(o, v))) list.push(v); } };
+    if (!power) add(generate(chord));
+    // Demasiadas notas para una mano: se deja lo que hace reconocible el acorde.
+    if (!list.length) for (const need of reductions(chord)) { add(generate(chord, need, 4)); if (list.length >= 2) break; }
+    if (!list.length) for (const need of reductions(chord)) { add(generate(chord, need, 3)); if (list.length) break; }
     cache.set(id, list);
   }
   return cache.get(id).slice(0, limit);

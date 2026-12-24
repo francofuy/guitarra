@@ -21,9 +21,12 @@ export function songSheet(lines) {
     const words = [[]];
     for (const p of l.parts) {
       const bits = p.text.match(/\s*\S+\s*|\s+/g) || [''];
+      // Si hay letra de sobra antes del acorde siguiente, el nombre puede montarse sobre ella sin abrir huecos.
+      // Uno largo sobre una palabra corta no: al final del renglón se saldría.
+      const size = p.chord ? cn(p.chord).length : 0;
+      const over = size > 0 && p.text.trim().length > size * 1.25 && (size < 6 || bits[0].trim().length + 2 >= size);
       bits.forEach((b, i) => {
-        // Si hay letra de sobra antes del acorde siguiente, el nombre puede montarse sobre ella sin abrir huecos.
-        words.at(-1).push({ text: b, chord: i === 0 && p.chord ? p : null, over: p.chord && p.text.trim().length > cn(p.chord).length * 1.25 });
+        words.at(-1).push({ text: b, chord: i === 0 && p.chord ? p : null, over });
         if (/\s$/.test(b) || b === '') words.push([]);
       });
     }

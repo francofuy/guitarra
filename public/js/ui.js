@@ -95,7 +95,7 @@ export const setLabel = (el, id, text, ic) => {
 };
 
 /** Nombre de acorde o nota en la letra ancha; se encoge si es largo. */
-export const big = (name) => html`<b class="nota" data-l="${Math.min(8, String(name).length)}">${name}</b>`;
+export const big = (name) => html`<b class="nota" data-l="${Math.min(9, String(name).length)}">${String(name).split('/').map((t, i) => (i ? html`<wbr>/${t}` : t))}</b>`;
 
 /** Pantalla negra: nombre, mensaje y nivel del micrófono. */
 export const panel = ({ name = null, text = '', mic = true, extra = '', top = '' } = {}) => html`<section class="pantalla">${top}<div class="lee">${name === null ? '' : big(name)}<p class="say" aria-live="polite">${message(text)}</p></div>${mic || extra ? html`<div class="pie">${mic ? html`<span class="meter" aria-hidden="true">${icon('mic')}<i></i></span>` : ''}${extra}</div>` : ''}</section>`;

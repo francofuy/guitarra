@@ -3,7 +3,7 @@
 App web instalable (PWA) para aprender guitarra desde cero. Escucha por el micrófono y dice qué corregir.
 
 - **Curso**: 31 lecciones en 7 módulos, de cómo coger la guitarra a tocar canciones. Incluye cómo leer nombres, diagramas y cifras de acordes.
-- **Acordes**: 29 tipos en las 12 notas, con varias posiciones, diagrama, mástil y sonido.
+- **Acordes**: 67 tipos en las 12 notas (804 acordes), con varias posiciones, diagrama, mástil y sonido. Escribiéndolos se entiende además cualquier otra combinación (`7b9#11`, `sus4add9`, `7no3`…) y cualquier bajo.
 - **¿Qué acorde es?**: pon los dedos en el mástil de la pantalla o escribe la postura (`x32010`) y dice qué acorde es y por qué.
 - **Cómo se leen**: guía de letras, signos y diagramas, y un descifrador que explica cualquier nombre por partes.
 - **Arma el acorde**: dice un nombre y lo colocas en la pantalla o en tu guitarra.

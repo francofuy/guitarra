@@ -34,7 +34,7 @@ export function chords(root) {
     const quick = chord.bass == null ? QUICK.findIndex(([k]) => k === chord.suffix) : -1;
     $$('#kinds [data-k]', root).forEach((b, i) => b.setAttribute('aria-pressed', String(i === quick)));
     const more = $('#more', root);
-    more.textContent = quick < 0 && chord.suffix ? chord.suffix : 'Más';
+    more.textContent = quick < 0 && chord.suffix && chord.suffix.length < 6 ? chord.suffix : 'Más';
     more.setAttribute('aria-pressed', String(quick < 0));
     $('#kinds', root).style.setProperty('--i', quick < 0 ? 5 : quick);
     $('.rueda', root).style.setProperty('--g', `${angle}deg`);
