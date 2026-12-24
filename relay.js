@@ -1,5 +1,5 @@
 // Puente a LaCuerda.net: pide solo páginas de búsqueda, artista y canción, de una en una y sin prisa.
-import { SAFE, SITE } from './public/js/lacuerda.js';
+import { HOME, SAFE, SITE } from './public/js/lacuerda.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -19,7 +19,10 @@ export function createRelay({ gap = 5000, calm = 60e3, ttl = 3600e3, keep = 200,
     if (pause > 0) await wait(pause);
     let rest = gap;
     try {
-      const r = await get(SITE + path, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+      const page = (p) => get(SITE + p, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+      let r = await page(path);
+      const home = r.status >= 300 && r.status < 400 && path.startsWith('busca') && HOME.exec(r.headers.get('location') ?? '');
+      if (home) r = await page(home[1]);
       // Si pide calma, se le da un minuto. Una canción que no existe redirige a la búsqueda.
       if (r.status === 403 || r.status === 429) { rest = calm; return { status: 503, body: '' }; }
       if (r.status >= 300 && r.status < 500) return { status: 404, body: '' };

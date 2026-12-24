@@ -1,6 +1,6 @@
 // Buscador de canciones: consulta LaCuerda.net y convierte la versión elegida en una lección.
 import { LACUERDA } from '../config.js';
-import { SITE, flat, match, paths, rank, readArtist, readSearch, readSong } from '../lacuerda.js';
+import { SITE, artistDir, flat, match, paths, rank, readArtist, readSearch, readSong } from '../lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../song.js';
 import { addSong } from '../songs.js';
 import { state } from '../store.js';
@@ -98,8 +98,8 @@ export function searchBox(el, { onBusy }) {
     else if (v.kind === 'error') mount(out, html`<p class="found">${v.text}</p><div class="row"><button class="btn" id="b-r">Reintentar</button><a class="btn quiet" href="${SITE + paths.search(memo.q)}" target="_blank" rel="noopener">Abrir en LaCuerda</a></div><p class="hint">Si la abres allí, puedes copiar la letra con acordes y <a href="#nueva">pegarla aquí</a>.</p>`);
     else if (v.kind === 'closed') mount(out, html`<div class="empty crema"><b>Búscala en LaCuerda</b><span>Se abre en otra pestaña. Copia la letra con acordes, vuelve y pégala: la convierto en una lección.</span><a class="btn" href="${SITE + paths.search(memo.q)}" target="_blank" rel="noopener">${icon('buscar')}Abrir en LaCuerda</a><a class="btn quiet" href="#nueva">${icon('mas')}Pegar la canción</a></div>`);
     else if (v.kind === 'artist') {
-      mount(out, html`<div class="cab con-atras"><button class="icon-btn" id="b-b" aria-label="Volver a los resultados">${icon('atras')}</button><h2>${v.artist}</h2></div>${v.songs.length > 12 ? html`<label class="field" for="b-f">Filtrar sus ${v.songs.length} canciones<input id="b-f" type="text" autocomplete="off" spellcheck="false"></label>` : ''}<ul class="songs pantalla lista" id="b-l"></ul>`);
-      const list = (t = '') => { const key = flat(t); mount($('#b-l', out), v.songs.map((s, i) => [s, i]).filter(([s]) => flat(s.title).includes(key)).slice(0, 60).map(([s, i]) => row(s, i, true))); };
+      mount(out, html`${v.back ? html`<div class="cab con-atras"><button class="icon-btn" id="b-b" aria-label="Volver a los resultados">${icon('atras')}</button><h2>${v.artist}</h2></div>` : html`<h2>${v.artist}</h2>`}${v.songs.length > 12 ? html`<label class="field" for="b-f">Filtrar sus ${v.songs.length} canciones<input id="b-f" type="text" autocomplete="off" spellcheck="false"></label>` : ''}<ul class="songs pantalla lista" id="b-l"></ul>${v.back ? '' : html`<div class="row"><button class="btn quiet" data-only="1">Buscar canciones que se llamen así</button></div>`}`);
+      const list = (t = '') => { const key = flat(t); mount($('#b-l', out), v.songs.map((s, i) => [s, i]).filter(([s]) => flat(s.title).includes(key)).map(([s, i]) => row(s, i, true))); };
       list();
       if ($('#b-f', out)) $('#b-f', out).oninput = (e) => list(e.target.value);
     } else if (!v.songs.length && !v.artists.length) mount(out, html`<p class="found">No encuentro «${memo.q}» en LaCuerda.</p><p class="hint">Revisa cómo está escrito o busca solo parte del título. También puedes <a href="#nueva">pegar la letra con acordes</a>.</p><div class="row">${swap}</div>`);
@@ -121,7 +121,10 @@ export function searchBox(el, { onBusy }) {
     if (el.isConnected) paint();
   };
   const find = (only = 0) => run(async () => {
-    const r = readSearch(await load(paths.search(memo.q, only)));
+    const page = await load(paths.search(memo.q, only));
+    const dir = artistDir(page);
+    if (dir) return { kind: 'artist', ...readArtist(page, dir), back: null };
+    const r = readSearch(page);
     // La búsqueda general contesta solo con artistas en cuanto alguno se parece: «noche de paz» da «Grupo La Noche».
     // Si ninguno lleva todo lo escrito, seguramente se buscaba una canción.
     const words = flat(memo.q).split(' ');

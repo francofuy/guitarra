@@ -6,10 +6,15 @@ const ORIGENES = ['https://francofuy.github.io'];
 
 const SITE = 'https://acordes.lacuerda.net/';
 const SAFE = /^(?:busca\.php\?exp=[^&#\s]{1,480}&canc=[012]&ini=\d{1,4}|[a-z0-9_]{1,90}\/(?:[a-z0-9_]{1,160}(?:-[1-9])?\.shtml)?)$/;
+// El nombre exacto de un artista no da resultados: LaCuerda manda a su página, y se sigue.
+const HOME = /^(?:https:\/\/acordes\.lacuerda\.net)?\/([a-z0-9_]{1,90}\/)$/;
 
 async function ask(path) {
   try {
-    const r = await fetch(SITE + path, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+    const page = (p) => fetch(SITE + p, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+    let r = await page(path);
+    const home = r.status >= 300 && r.status < 400 && path.startsWith('busca') && HOME.exec(r.headers.get('location') ?? '');
+    if (home) r = await page(home[1]);
     if (r.status === 200) return [200, r.body];
     // Si pide calma, se dice. Una canción que no existe redirige a la búsqueda.
     if (r.status === 403 || r.status === 429) return [503];

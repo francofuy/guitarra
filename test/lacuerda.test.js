@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SAFE, match, paths, rank, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
+import { HOME, SAFE, artistDir, match, paths, rank, readArtist, readSearch, readSong } from '../public/js/lacuerda.js';
 import { arrange, parseSong, uniqueChords } from '../public/js/song.js';
 import { createRelay } from '../relay.js';
 import worker from '../cloudflare/puente.js';
@@ -59,6 +59,13 @@ ${item(2, 'R-1', 'Fuera', '../../otra')}</ul><script>popOrder = [1];</script>`, 
   assert.deepEqual(r.songs.map((s) => [s.title, s.file, s.versions]), [['Dos', 'dos', [2, 1]], ['Uno', 'uno', [1]]]);
 });
 
+test('reconoce la página de un artista cuando la búsqueda lleva a ella', () => {
+  const home = `<link rel='canonical' href='https://acordes.lacuerda.net/los_grillos/'><div class='bTit'><h1>Los Grillos</h1></div>`;
+  assert.equal(artistDir(home), 'los_grillos');
+  assert.equal(artistDir(results(false, false)), '');
+  assert.equal(artistDir(home.replace('los_grillos/', '../x/')), '');
+});
+
 test('una versión se convierte en texto que la app sabe leer', () => {
   const s = readSong(`<script>oband='Ana O\\'Hara', orola='R&iacute;o', oclb='U:eva;Eva';</script><div id=t_body><PRE>
 <em>Intro: </em><A>LA</A> <A>MI7</A>
@@ -87,7 +94,7 @@ test('las direcciones que construye son válidas y las demás se rechazan', () =
   for (const p of ['', '/', '../etc/', 'https://otra.web/', '//otra.web/', 'ana/../b.shtml', 'ana/uno.php', 'busca.php?exp=a&canc=9&ini=0', 'busca.php?exp=a&canc=0&ini=0&x=1', 'ana/uno.shtml?x', 'ana/uno.shtml\nHost: x']) assert.doesNotMatch(p, SAFE, p);
 });
 
-const page = (status, body = '') => ({ status, ok: status === 200, text: async () => body });
+const page = (status, body = '', to = '') => ({ status, ok: status === 200, headers: new Headers(to ? { location: to } : {}), text: async () => body });
 
 test('el puente espera entre consultas, no repite y descarta lo que no debe pedir', async () => {
   const at = [];
@@ -118,6 +125,15 @@ test('el puente avisa de fallos, no los guarda y limita la cola', async () => {
   assert.equal((await second).status, 200);
 });
 
+test('el nombre exacto de un artista lleva a su página, y solo dentro de LaCuerda', async () => {
+  const asked = [];
+  const go = async (path, to) => { asked.length = 0; const relay = createRelay({ gap: 0, get: async (url) => { asked.push(url.replace('https://acordes.lacuerda.net/', '')); return asked.length === 1 ? page(302, '', to) : page(200, 'artista'); } }); return relay(path); };
+  const q = paths.search('los grillos');
+  for (const to of ['/los_grillos/', 'https://acordes.lacuerda.net/los_grillos/']) { assert.deepEqual(await go(q, to), { status: 200, body: 'artista' }); assert.deepEqual(asked, [q, 'los_grillos/']); }
+  for (const to of ['https://otra.example/los_grillos/', '//otra.example/', '/busca.php?exp=x', '/a/b/', '']) { assert.equal((await go(q, to)).status, 404, to); assert.equal(asked.length, 1); }
+  assert.equal((await go('ana/no_existe.shtml', '/ana/')).status, 404, 'una canción que falta no se cambia por otra página');
+});
+
 test('si LaCuerda pide calma, el puente se la da', async () => {
   const at = [];
   const relay = createRelay({ gap: 0, calm: 60, get: async () => { at.push(Date.now()); return at.length === 1 ? page(429) : page(200, 'x'); } });
@@ -143,6 +159,14 @@ test('el puente de Cloudflare atiende solo a la app y con las mismas direcciones
   for (const [path, origin, method, status] of [['/lacuerda/ana/', 'https://otra.example', 'GET', 403], ['/lacuerda/ana/', null, 'GET', 403], ['/lacuerda/ana/', app, 'POST', 405], ['/lacuerda/ana/uno.php', app, 'GET', 400], ['/ana/', app, 'GET', 400], ['/lacuerda//otra.example/', app, 'GET', 400]]) assert.equal((await call(path, origin, method)).status, status, `${method} ${path} ${origin}`);
   assert.equal(asked.length, 1, 'lo rechazado no se pide');
   for (const [got, status] of [[302, 404], [404, 404], [429, 503], [500, 502]]) { reply = () => new Response(null, { status: got }); assert.equal((await call('/lacuerda/ana/')).status, status); }
+  assert.ok(readFileSync(new URL('../cloudflare/puente.js', import.meta.url), 'utf8').includes(`const HOME = ${HOME};`), 'HOME distinto del de lacuerda.js');
+  const search = `/lacuerda/${paths.search('ana')}`;
+  asked.length = 0;
+  reply = () => (asked.length === 1 ? new Response(null, { status: 302, headers: { Location: '/ana/' } }) : new Response('artista'));
+  const home = await call(search);
+  assert.deepEqual([home.status, await home.text(), asked[1]], [200, 'artista', 'https://acordes.lacuerda.net/ana/']);
+  reply = () => new Response(null, { status: 302, headers: { Location: 'https://otra.example/ana/' } });
+  assert.equal((await call(search)).status, 404);
   reply = () => { throw new Error('sin red'); };
   assert.equal((await call('/lacuerda/ana/')).status, 502);
 });

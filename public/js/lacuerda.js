@@ -18,6 +18,9 @@ export const paths = {
 };
 export const SAFE = /^(?:busca\.php\?exp=[^&#\s]{1,480}&canc=[012]&ini=\d{1,4}|[a-z0-9_]{1,90}\/(?:[a-z0-9_]{1,160}(?:-[1-9])?\.shtml)?)$/;
 
+/** Al buscar el nombre exacto de un artista no hay resultados: LaCuerda manda a su página. Aquí, a cuál. */
+export const HOME = /^(?:https:\/\/acordes\.lacuerda\.net)?\/([a-z0-9_]{1,90}\/)$/;
+
 /**
  * «RTR-312»: qué es cada versión (R letra y acordes, T tablatura…) y en qué orden las ofrece la página.
  * Solo interesan las que traen letra y acordes.
@@ -63,6 +66,9 @@ export function match(song, q) {
 }
 /** Las que más se parecen primero; a igual parecido, el orden de LaCuerda. */
 export const rank = (songs, q) => [2, 1, 0].flatMap((n) => songs.filter((s) => match(s, q) === n));
+
+/** Si la página es la de un artista, su dirección; si no, ''. */
+export const artistDir = (html) => (/<div class='bTit'>/.test(html) && /<link rel='canonical' href='https:\/\/acordes\.lacuerda\.net\/([a-z0-9_]{1,90})\/'/.exec(html)?.[1]) || '';
 
 /** Todas las canciones de un artista, las más populares primero. */
 export function readArtist(html, dir) {
