@@ -5,6 +5,7 @@ import { SAFE, paths, readArtist, readSearch, readSong } from '../public/js/lacu
 import { arrange, parseSong, uniqueChords } from '../public/js/song.js';
 import { createRelay } from '../relay.js';
 import worker from '../cloudflare/puente.js';
+import { LACUERDA } from '../public/js/config.js';
 
 // Páginas inventadas con la misma forma que las de LaCuerda.
 const item = (i, code, title, href = 'javascript:') => `<li id='r00${i}' lcd='${code}'><a href="${href}">${title}</a></li>`;
@@ -115,6 +116,10 @@ test('si LaCuerda pide calma, el puente se la da', async () => {
   assert.equal((await relay('ana/')).status, 503);
   assert.equal((await relay('ana/')).status, 200);
   assert.ok(at[1] - at[0] >= 58);
+});
+
+test('la dirección del puente tiene la forma que espera la app', () => {
+  assert.match(LACUERDA, /^(?:|https:\/\/acordes\.lacuerda\.net\/|https:\/\/[a-z0-9.-]+\/lacuerda\/)$/);
 });
 
 test('el puente de Cloudflare atiende solo a la app y con las mismas direcciones', async (t) => {
